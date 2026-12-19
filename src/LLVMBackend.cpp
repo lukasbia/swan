@@ -63,7 +63,7 @@ public:
                     block->getTerminator());
                 if (branch && branch->isConditional() &&
                     branch->getNumSuccessors() == 2 &&
-                    branch->getMetadata("swan.runtime.fast.backedge.poll"))
+                    branch->getMetadata("swan.runtime.backedge.poll"))
                     polls.push_back(branch);
             }
             if (polls.size() < 2) continue;
