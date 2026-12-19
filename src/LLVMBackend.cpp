@@ -6,6 +6,7 @@
 #include <llvm/IR/PassManager.h>
 #include <llvm/Analysis/LoopInfo.h>
 #include <llvm/Transforms/Scalar/SimplifyCFG.h>
+#include <llvm/Transforms/Scalar/DCE.h>
 #include <llvm/IR/LegacyPassManager.h>
 #include <llvm/MC/TargetRegistry.h>
 #include <llvm/Target/TargetMachine.h>
@@ -278,6 +279,8 @@ pipeline::StageResult Optimizer::run(LLVMModuleResult& result, unsigned optimiza
     auto modulePipeline = passBuilder.buildPerModuleDefaultPipeline(level);
     llvm::FunctionPassManager fastPollCleanup;
     fastPollCleanup.addPass(PruneFastBackedgePollsPass());
+    fastPollCleanup.addPass(llvm::SimplifyCFGPass());
+    fastPollCleanup.addPass(llvm::DCEPass());
     fastPollCleanup.addPass(llvm::SimplifyCFGPass());
     modulePipeline.addPass(
         llvm::createModuleToFunctionPassAdaptor(std::move(fastPollCleanup)));
