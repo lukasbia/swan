@@ -223,12 +223,9 @@ bool equivalentContractExpr(const ast::Expr& left,const ast::Expr& right,
     if(left.kind==ast::Expr::Kind::Identifier){
         const auto found=bindings.find(left.value);
         if(found!=bindings.end()&&found->second)
-            return equivalentContractExpr(*found->second,right,bindings,depth+1);
-    }
-    if(right.kind==ast::Expr::Kind::Identifier){
-        const auto found=bindings.find(right.value);
-        if(found!=bindings.end()&&found->second)
-            return equivalentContractExpr(left,*found->second,bindings,depth+1);
+            // Actual argument identifiers belong to the caller's scope. Do
+            // not substitute them again using callee parameter names.
+            return sameContractExpr(*found->second,right);
     }
     if(left.kind!=right.kind||left.value!=right.value||
        left.arguments.size()!=right.arguments.size()||
