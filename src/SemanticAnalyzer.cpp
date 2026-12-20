@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cctype>
 #include <functional>
+#include <limits>
+#include <optional>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
@@ -147,6 +149,112 @@ std::string substituteGenericType(
     return result;
 }
 
+
+using ContractBindings = std::unordered_map<std::string, const ast::Expr*>;
+
+bool sameContractExpr(const ast::Expr& a, const ast::Expr& b) {
+    if (a.kind != b.kind || a.value != b.value || a.arguments.size() != b.arguments.size() ||
+        static_cast<bool>(a.left) != static_cast<bool>(b.left) ||
+        static_cast<bool>(a.right) != static_cast<bool>(b.right)) return false;
+    if (a.left && !sameContractExpr(*a.left, *b.left)) return false;
+    if (a.right && !sameContractExpr(*a.right, *b.right)) return false;
+    for (std::size_t i=0;i<a.arguments.size();++i)
+        if (!a.arguments[i] || !b.arguments[i] ||
+            !sameContractExpr(*a.arguments[i], *b.arguments[i])) return false;
+    return true;
+}
+
+std::optional<std::int64_t> evalContract(const ast::Expr& e,
+    const ContractBindings& bindings, unsigned depth=0) {
+    if (depth>32) return std::nullopt;
+    using K=ast::Expr::Kind;
+    if(e.kind==K::Identifier){auto i=bindings.find(e.value);return i==bindings.end()||!i->second?std::nullopt:evalContract(*i->second,bindings,depth+1);}
+    if(e.kind==K::Integer){std::string v;for(char c:e.value)if(c!='_')v+=c;try{std::size_t n=0;auto x=std::stoll(v,&n,0);if(n==v.size())return x;}catch(...){}return std::nullopt;}
+    if(e.kind==K::Boolean)return e.value=="true"?1:0;
+    if(e.kind==K::Unary&&e.right){
+        auto x=evalContract(*e.right,bindings,depth+1);if(!x)return std::nullopt;
+        if(e.value=="!"||e.value=="not")return !*x;
+        if(e.value=="-"){if(*x==std::numeric_limits<std::int64_t>::min())return std::nullopt;return -*x;}
+        if(e.value=="+")return *x;return std::nullopt;
+    }
+    if(e.kind!=K::Binary||!e.left||!e.right)return std::nullopt;
+    auto a=evalContract(*e.left,bindings,depth+1),b=evalContract(*e.right,bindings,depth+1);if(!a||!b)return std::nullopt;
+    const auto&o=e.value;
+    const auto min=std::numeric_limits<std::int64_t>::min();
+    const auto max=std::numeric_limits<std::int64_t>::max();
+    if(o=="+"){
+        if((*b>0&&*a>max-*b)||(*b<0&&*a<min-*b))return std::nullopt;
+        return *a+*b;
+    }
+    if(o=="-"){
+        if((*b<0&&*a>max+*b)||(*b>0&&*a<min+*b))return std::nullopt;
+        return *a-*b;
+    }
+    if(o=="*"){
+        if(*a==0||*b==0)return 0;
+        if((*a==-1&&*b==min)||(*b==-1&&*a==min))return std::nullopt;
+        if(*a>0){
+            if((*b>0&&*a>max / *b)||(*b<0&&*b<min / *a))return std::nullopt;
+        }else{
+            if((*b>0&&*a<min / *b)||(*b<0&&*a<max / *b))return std::nullopt;
+        }
+        return *a * *b;
+    }
+    if(o=="/"&&*b&& !(*a==min&&*b==-1))return *a / *b;
+    if(o=="%"&&*b&& !(*a==min&&*b==-1))return *a % *b;
+    if(o=="==")return *a==*b;if(o=="!=")return *a!=*b;if(o=="<")return *a<*b;
+    if(o=="<=")return *a<=*b;if(o==">")return *a>*b;if(o==">=")return *a>=*b;
+    if(o=="&&"||o=="and")return (*a!=0)&&(*b!=0);if(o=="||"||o=="or")return (*a!=0)||(*b!=0);
+    return std::nullopt;
+}
+
+const ast::Expr* resolveContractAlias(const ast::Expr& expression,
+    const ContractBindings& bindings, unsigned depth=0) {
+    if (depth > 32 || expression.kind != ast::Expr::Kind::Identifier)
+        return &expression;
+    const auto found=bindings.find(expression.value);
+    if(found==bindings.end()||!found->second)return &expression;
+    return resolveContractAlias(*found->second,bindings,depth+1);
+}
+
+bool equivalentContractExpr(const ast::Expr& left,const ast::Expr& right,
+    const ContractBindings& bindings,unsigned depth=0) {
+    if(depth>32)return false;
+    if(left.kind==ast::Expr::Kind::Identifier){
+        const auto found=bindings.find(left.value);
+        if(found!=bindings.end()&&found->second)
+            // Actual argument identifiers belong to the caller's scope. Do
+            // not substitute them again using callee parameter names.
+            return sameContractExpr(*found->second,right);
+    }
+    if(left.kind!=right.kind||left.value!=right.value||
+       left.arguments.size()!=right.arguments.size()||
+       static_cast<bool>(left.left)!=static_cast<bool>(right.left)||
+       static_cast<bool>(left.right)!=static_cast<bool>(right.right))return false;
+    if(left.left&&!equivalentContractExpr(*left.left,*right.left,bindings,depth+1))return false;
+    if(left.right&&!equivalentContractExpr(*left.right,*right.right,bindings,depth+1))return false;
+    for(std::size_t i=0;i<left.arguments.size();++i)
+        if(!left.arguments[i]||!right.arguments[i]||
+           !equivalentContractExpr(*left.arguments[i],*right.arguments[i],bindings,depth+1))return false;
+    return true;
+}
+
+bool proveContract(const ast::Expr& e,const ContractBindings& bindings={},
+    const std::vector<const ast::Expr*>& assumptions={}) {
+    for(const auto* assumption:assumptions)
+        if(assumption&&equivalentContractExpr(e,*assumption,bindings))return true;
+    if(auto v=evalContract(e,bindings))return *v!=0;
+    using K=ast::Expr::Kind;
+    if(e.kind==K::Binary&&e.left&&e.right){
+        const auto&o=e.value;
+        const auto* left=resolveContractAlias(*e.left,bindings);
+        const auto* right=resolveContractAlias(*e.right,bindings);
+        if((o=="=="||o=="<="||o==">=")&&sameContractExpr(*left,*right))return true;
+        if(o=="&&"||o=="and")return proveContract(*e.left,bindings,assumptions)&&proveContract(*e.right,bindings,assumptions);
+        if(o=="||"||o=="or")return proveContract(*e.left,bindings,assumptions)||proveContract(*e.right,bindings,assumptions);
+    }
+    return false;
+}
 bool blockAlwaysReturns(
     const std::vector<std::unique_ptr<ast::Stmt>>& statements,
     const std::unordered_set<const ast::Stmt*>& exhaustiveMatches);
@@ -211,6 +319,7 @@ struct SemanticAnalyzer::Symbol {
     std::string returnType;
     SymbolId id{0};
     SourceLocation location{};
+    const ast::Stmt* declaration{nullptr};
     ast::Stmt::Visibility visibility{ast::Stmt::Visibility::Default};
     std::size_t ownerScope{0};
 };
@@ -373,6 +482,8 @@ void SemanticAnalyzer::predeclare(const ast::Stmt& statement) {
                 model_.symbols[symbol.id].parameterTypes = symbol.parameterTypes;
             }
             symbol.returnType = statement.annotation;
+            symbol.declaration = &statement;
+            model_.symbols[symbol.id].functionDeclaration = &statement;
             for (const auto& parameter : statement.genericParameters) {
                 symbol.genericParameters.push_back(parameter.name);
                 model_.symbols[symbol.id].genericParameterDetails.push_back(
@@ -1518,6 +1629,20 @@ void SemanticAnalyzer::analyzeCall(const ast::Expr& expression) {
             ? "Task<" + (callable->returnType.empty() ? std::string("void") : callable->returnType) + ">"
             : callable->returnType;
     }
+    if (!options_.unprovedContracts && callable->functionDeclaration) {
+        const auto* declaration=callable->functionDeclaration;
+        ContractBindings bindings;
+        const auto supplied=std::min(declaration->parameters.size(),expression.arguments.size());
+        for(std::size_t i=0;i<supplied;++i){
+            const auto sep=declaration->parameters[i].find(':');
+            const auto name=declaration->parameters[i].substr(0,sep);
+            if(expression.arguments[i])bindings.emplace(name,expression.arguments[i].get());
+        }
+        for(const auto& requirement:declaration->requiresConditions)
+            if(requirement&&!proveContract(*requirement,bindings,currentContractAssumptions_))
+                report("Cannot prove callee precondition at this call; only constant integer/boolean expressions and structural identities are currently supported (--unproved bypasses proof enforcement)",expression.location);
+    }
+
 }
 
 void SemanticAnalyzer::bindPattern(
@@ -1687,6 +1812,8 @@ void SemanticAnalyzer::analyzeLambda(const ast::Expr& expression) {
 }
 
 void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
+    const auto enclosingContractAssumptions = currentContractAssumptions_;
+    currentContractAssumptions_.clear();
     const auto enclosingLoopDepth = loopDepth_;
     const auto enclosingReturnType = currentReturnType_;
     const auto enclosingAsyncDepth = asyncDepth_;
@@ -1752,7 +1879,63 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
             }
         }
     }
+    // Analyze contract expressions in the function's parameter scope. The
+    // clauses remain compile-time proof obligations and generate no runtime code.
+    for (const auto& condition : statement.requiresConditions) {
+        if (condition) {
+            analyzeExpression(*condition);
+            const auto type = inferExpressionType(*condition);
+            if (!type.empty() && canonicalType(type) != "bool" &&
+                canonicalType(type) != "Bool")
+                report("'requires' condition must have type bool", condition->location);
+            if (!options_.unprovedContracts)
+                currentContractAssumptions_.push_back(condition.get());
+        }
+    }
+    if (!statement.ensuresConditions.empty()) {
+        // 'result' is a contract-only binding, visible to ensures clauses but
+        // not to the function body or callers.
+        enterScope();
+        if (!statement.annotation.empty() &&
+            canonicalType(statement.annotation) != "void") {
+            if (declare("result", "variable", statement.location)) {
+                auto& resultSymbol = scopes_[currentScope_].symbols.at("result");
+                resultSymbol.declaredType = statement.annotation;
+                model_.symbols[resultSymbol.id].declaredType = statement.annotation;
+            }
+        }
+        for (const auto& condition : statement.ensuresConditions) {
+            if (condition) {
+                analyzeExpression(*condition);
+                const auto type = inferExpressionType(*condition);
+                if (!type.empty() && canonicalType(type) != "bool" &&
+                    canonicalType(type) != "Bool")
+                    report("'ensures' condition must have type bool", condition->location);
+            }
+        }
+        leaveScope();
+    }
     analyzeStatements(statement.body);
+    if (!options_.unprovedContracts && !statement.ensuresConditions.empty()) {
+        bool sawReturn=false;
+        const auto checkReturns=[&](const auto& self,const std::vector<std::unique_ptr<ast::Stmt>>& body)->void{
+            for(const auto& child:body){
+                if(!child||child->kind==ast::Stmt::Kind::Function)continue;
+                if(child->kind==ast::Stmt::Kind::Return){
+                    sawReturn=true;ContractBindings bindings;
+                    if(child->expression)bindings.emplace("result",child->expression.get());
+                    for(const auto& condition:statement.ensuresConditions)
+                        if(condition&&!proveContract(*condition,bindings))
+                            report("Cannot prove 'ensures' condition on this return; only constant integer/boolean expressions and structural identities are currently supported (--unproved bypasses proof enforcement)",child->location);
+                }else{self(self,child->body);self(self,child->alternative);}
+            }
+        };
+        checkReturns(checkReturns,statement.body);
+        if(!blockAlwaysReturns(statement.body,model_.exhaustiveMatches)&&canonicalType(statement.annotation)=="void")
+            for(const auto& condition:statement.ensuresConditions)
+                if(condition&&!proveContract(*condition))
+                    report("Cannot prove 'ensures' condition on implicit void return (--unproved bypasses proof enforcement)",condition->location);
+    }
     if (!statement.isExtern && !statement.annotation.empty() &&
         canonicalType(statement.annotation) != "void" &&
         !blockAlwaysReturns(statement.body, model_.exhaustiveMatches)) {
@@ -1760,6 +1943,7 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
                statement.annotation, statement.location);
     }
     leaveScope();
+    currentContractAssumptions_ = enclosingContractAssumptions;
     --functionDepth_;
     loopDepth_ = enclosingLoopDepth;
     currentReturnType_ = enclosingReturnType;
@@ -1894,6 +2078,7 @@ void SemanticAnalyzer::analyzeStatement(const ast::Stmt& statement) {
         ++loopDepth_;
         analyzeBlock(statement.body);
         --loopDepth_;
+        if (!statement.alternative.empty()) analyzeBlock(statement.alternative);
         break;
     case K::Loop:
         ++loopDepth_;
@@ -2004,6 +2189,11 @@ void SemanticAnalyzer::analyzeStatement(const ast::Stmt& statement) {
     }
     case K::Catch:
         analyzeBlock(statement.body);
+        break;
+    case K::Requires:
+    case K::Ensures:
+        report("'requires' and 'ensures' are only valid at the start of a function body",
+               statement.location);
         break;
 
     case K::Block:
@@ -2319,6 +2509,7 @@ AnalysisResult SemanticAnalyzer::analyze(const ast::Program& program) {
     catchDepth_ = 0;
     currentReturnType_.clear();
     currentAggregateType_.clear();
+    currentContractAssumptions_.clear();
     symbolsDeclared_ = 0;
     hasTraitDeclarations_ = false;
     scopes_.push_back(Scope{});

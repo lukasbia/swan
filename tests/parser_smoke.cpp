@@ -665,5 +665,43 @@ int main() {
         assert(recovered.program.statements[2]->body.size() == 1);
     }
 
+    {
+        const auto parsed = parse(
+            "fn bounded(a u64, b u64) -> u64\n"
+            "    requires a <= b\n"
+            "    ensures result == b\n"
+            "    return b\n");
+        assert(parsed.ok());
+        const auto& function = parsed.program.statements[0];
+        assert(function->requiresConditions.size() == 1);
+        assert(function->ensuresConditions.size() == 1);
+        assert(function->body.size() == 1);
+        assert(function->body[0]->kind == swanc::ast::Stmt::Kind::Return);
+    }
+
+    {
+        const auto parsed = parse(
+            "fn count()\n"
+            "    while false\n"
+            "        pass\n"
+            "    then\n"
+            "        print(\"finished\")\n");
+        assert(parsed.ok());
+        const auto& loop = parsed.program.statements[0]->body[0];
+        assert(loop->kind == swanc::ast::Stmt::Kind::While);
+        assert(loop->alternative.size() == 1);
+    }
+
+    {
+        const auto parsed = parse(
+            "fn sequence()\n"
+            "    then finalValue = 1\n");
+        assert(parsed.ok());
+        assert(parsed.program.statements[0]->body.size() == 1);
+        assert(parsed.program.statements[0]->body[0]->kind ==
+               swanc::ast::Stmt::Kind::Variable);
+        assert(parsed.program.statements[0]->body[0]->name == "finalValue");
+    }
+
     return 0;
 }

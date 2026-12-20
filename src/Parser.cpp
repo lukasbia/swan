@@ -76,6 +76,8 @@ bool isAssignmentOperator(K kind) {
     }
 }
 
+
+
 } // namespace
 
 Parser::Parser(std::vector<T> tokens)
@@ -762,6 +764,7 @@ std::unique_ptr<S> Parser::whileStatement() {
     node->location = previous().location;
     node->condition = expression();
     node->body = block();
+    if (match(K::KwThen)) node->alternative = block();
     return node;
 }
 
@@ -932,6 +935,26 @@ std::unique_ptr<S> Parser::functionDeclaration(bool isExtern, bool isOperator) {
 
     if (!isExtern && aggregateMode_ != 3) {
         node->body = block();
+        bool sawEnsures = false;
+        std::size_t clauseCount = 0;
+        while (clauseCount < node->body.size() && node->body[clauseCount] &&
+               (node->body[clauseCount]->kind == S::Kind::Requires ||
+                node->body[clauseCount]->kind == S::Kind::Ensures)) {
+            auto clause = std::move(node->body[clauseCount]);
+            if (clause->kind == S::Kind::Requires) {
+                if (sawEnsures)
+                    report("'requires' clauses must appear before 'ensures' clauses");
+                if (clause->condition)
+                    node->requiresConditions.push_back(std::move(clause->condition));
+            } else {
+                sawEnsures = true;
+                if (clause->condition)
+                    node->ensuresConditions.push_back(std::move(clause->condition));
+            }
+            ++clauseCount;
+        }
+        node->body.erase(node->body.begin(),
+                         node->body.begin() + static_cast<std::ptrdiff_t>(clauseCount));
     }
 
     return node;
@@ -1068,6 +1091,23 @@ std::vector<std::unique_ptr<S>> Parser::block() {
 }
 
 std::unique_ptr<S> Parser::statement() {
+    if (match(K::KwThen)) {
+        // A then-prefixed bare binding is a concise sequential declaration:
+        // "then final = compute()" is equivalent to "then let final = compute()".
+        if (check(K::Identifier) && peek(1).kind == K::Equal)
+            return variableDeclaration(S::BindingKind::Let);
+        return statement();
+    }
+
+    if (match(K::KwRequires) || match(K::KwEnsures)) {
+        auto clause = std::make_unique<S>();
+        clause->kind = previous().kind == K::KwRequires
+            ? S::Kind::Requires : S::Kind::Ensures;
+        clause->location = previous().location;
+        clause->condition = expression();
+        return clause;
+    }
+
     if (aggregateMode_ == 1 && check(K::Identifier)) {
         auto node = std::make_unique<S>();
         node->kind = S::Kind::Field;

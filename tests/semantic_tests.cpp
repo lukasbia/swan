@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-static swanc::semantic::AnalysisResult analyze(const std::string& source) {
+static swanc::semantic::AnalysisResult analyze(const std::string& source, bool unproved = false) {
     swanc::Lexer lexer(source, "semantic-test.swan");
     auto lexed = lexer.tokenize();
     assert(lexed.ok());
@@ -21,8 +21,18 @@ static swanc::semantic::AnalysisResult analyze(const std::string& source) {
                          diagnostic.message.c_str());
     }
     assert(parsed.ok());
-    swanc::semantic::SemanticAnalyzer analyzer;
-    return analyzer.analyze(parsed);
+    swanc::semantic::AnalysisOptions options;
+    options.unprovedContracts = unproved;
+    swanc::semantic::SemanticAnalyzer analyzer(std::move(options));
+    auto result = analyzer.analyze(parsed);
+    if (!result.ok()) {
+        std::fprintf(stderr, "semantic errors for source:\n%s\n", source.c_str());
+        for (const auto& diagnostic : result.diagnostics)
+            std::fprintf(stderr, "semantic error at %zu:%zu: %s\n",
+                         diagnostic.location.line, diagnostic.location.column,
+                         diagnostic.message.c_str());
+    }
+    return result;
 }
 
 int main() {
@@ -970,5 +980,80 @@ int main() {
         "fn narrow(value i8) -> i16\n"
         "    return value\n");
     assert(!mismatchedWidths.ok());
+    auto contracts = analyze(
+        "fn bounded(a int, b int) -> int\n"
+        "    requires a <= b\n"
+        "    ensures result == b\n"
+        "    return b\n");
+    assert(contracts.ok());
+    auto unprovedEnsure = analyze(
+        "fn wrong(value int) -> int\n"
+        "    ensures result == value\n"
+        "    return value + 1\n");
+    assert(!unprovedEnsure.ok());
+    auto provenCall = analyze(
+        "fn bounded(a int, b int) -> int\n"
+        "    requires a <= b\n"
+        "    ensures result == b\n"
+        "    return b\n"
+        "fn main() -> void\n"
+        "    bounded(4, 9)\n");
+    assert(provenCall.ok());
+    auto assumptionProvesCall = analyze(
+        "fn bounded(a int, b int) -> int\n"
+        "    requires a <= b\n"
+        "    ensures result == b\n"
+        "    return b\n"
+        "fn caller(x int, y int) -> int\n"
+        "    requires x <= y\n"
+        "    return bounded(x, y)\n");
+    assert(assumptionProvesCall.ok());
+    auto unprovedCall = analyze(
+        "fn bounded(a int, b int) -> int\n"
+        "    requires a <= b\n"
+        "    ensures result == b\n"
+        "    return b\n"
+        "fn main() -> void\n"
+        "    bounded(9, 4)\n");
+    assert(!unprovedCall.ok());
+    auto bypassedCall = analyze(
+        "fn bounded(a int, b int) -> int\n"
+        "    requires a <= b\n"
+        "    ensures result == b\n"
+        "    return b\n"
+        "fn main() -> void\n"
+        "    bounded(9, 4)\n",
+        true);
+    assert(bypassedCall.ok());
+    auto callerAssumption = analyze(
+        "fn positive(value int) -> int\n"
+        "    requires value > 0\n"
+        "    ensures result == value\n"
+        "    return value\n"
+        "fn caller(value int) -> void\n"
+        "    requires value > 0\n"
+        "    positive(value)\n");
+    assert(callerAssumption.ok());
+    auto invalidContractType = analyze(
+        "fn bounded(a u64) -> u64\n"
+        "    requires a\n"
+        "    return a\n");
+    assert(!invalidContractType.ok());
+    auto thenAfterWhile = analyze(
+        "fn count() -> int\n"
+        "    var index int = 0\n"
+        "    while index < 2\n"
+        "        index += 1\n"
+        "    then\n"
+        "        print(index)\n"
+        "    return index\n");
+    assert(thenAfterWhile.ok());
+
+    auto thenBinding = analyze(
+        "fn sequence() -> int\n"
+        "    then finalValue = 1\n"
+        "    return finalValue\n");
+    assert(thenBinding.ok());
+
     return 0;
 }

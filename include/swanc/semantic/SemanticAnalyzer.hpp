@@ -27,6 +27,7 @@ struct AnalysisOptions {
         "Bool", "bool", "Void", "void", "Str", "str", "Function", "Error",
         "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64"
     };
+    bool unprovedContracts{false};
 };
 
 struct AnalysisResult {
@@ -63,6 +64,7 @@ private:
     std::size_t catchDepth_{0};
     std::string currentReturnType_;
     std::string currentAggregateType_;
+    std::vector<const ast::Expr*> currentContractAssumptions_;
     std::size_t symbolsDeclared_{0};
     bool hasTraitDeclarations_{false};
     SemanticModel model_;

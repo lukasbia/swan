@@ -4,6 +4,53 @@
 #include <unordered_set>
 
 namespace swanc::cmm {
+namespace {
+
+// Independently reproduce the instruction-level interference proof used by
+// StackPlanner. Block live ranges are too coarse for sequential temporaries
+// in one block, so the verifier must validate the same finer-grained property.
+bool instructionLifetimesDisjoint(const mir::Function& function,
+                                  mir::LocalId left, mir::LocalId right) {
+    if (function.blocks.empty()) return false;
+    const auto flow = mir::DataflowAnalysis::run(function);
+    if (!flow.ok()) return false;
+    std::unordered_map<mir::BlockId, const mir::BlockDataflow*> byBlock;
+    for (const auto& facts : flow.blocks) byBlock.emplace(facts.block, &facts);
+    auto containsPair = [&](const std::unordered_set<mir::LocalId>& live) {
+        return live.count(left) && live.count(right);
+    };
+    for (const auto& block : function.blocks) {
+        const auto found = byBlock.find(block.id);
+        if (found == byBlock.end()) continue;
+        std::unordered_set<mir::LocalId> live(
+            found->second->liveOut.begin(), found->second->liveOut.end());
+        if (block.terminator.condition) live.insert(block.terminator.condition);
+        if (block.terminator.returnValue) live.insert(block.terminator.returnValue);
+        live.insert(block.terminator.callArguments.begin(),
+                    block.terminator.callArguments.end());
+        if (containsPair(live)) return false;
+        for (auto statement = block.statements.rbegin();
+             statement != block.statements.rend(); ++statement) {
+            if (statement->kind == mir::StatementKind::Assign &&
+                statement->destination) {
+                const auto destination = statement->destination;
+                if ((destination == left &&
+                     std::find(statement->operands.begin(), statement->operands.end(), right) !=
+                         statement->operands.end()) ||
+                    (destination == right &&
+                     std::find(statement->operands.begin(), statement->operands.end(), left) !=
+                         statement->operands.end()))
+                    return false;
+                live.erase(destination);
+            }
+            live.insert(statement->operands.begin(), statement->operands.end());
+            if (containsPair(live)) return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
 
 std::vector<Diagnostic> Verifier::verify(const mir::Module& module, const Plan& plan) {
     std::vector<Diagnostic> diagnostics;
@@ -123,13 +170,22 @@ std::vector<Diagnostic> Verifier::verify(const mir::Module& module, const Plan& 
                     ? right.offset - left.offset < left.size
                     : left.offset - right.offset < right.size;
                 if (!overlapsBytes) continue;
-                bool overlapsLifetime = left.liveBlocks.empty() || right.liveBlocks.empty();
-                if (!overlapsLifetime) {
-                    for (const auto block : left.liveBlocks) {
-                        if (std::find(right.liveBlocks.begin(), right.liveBlocks.end(), block) !=
-                            right.liveBlocks.end()) {
-                            overlapsLifetime = true;
-                            break;
+                // Empty block facts are unknown, never evidence that two
+                // values have disjoint lifetimes. This also prevents a stale
+                // or incomplete planner result from manufacturing a reuse.
+                bool overlapsLifetime = true;
+                if (!left.liveBlocks.empty() && !right.liveBlocks.empty()) {
+                    if (!left.needsDrop && !right.needsDrop) {
+                        overlapsLifetime = !instructionLifetimesDisjoint(
+                            function, leftLocal.id, rightLocal.id);
+                    } else {
+                        overlapsLifetime = false;
+                        for (const auto block : left.liveBlocks) {
+                            if (std::find(right.liveBlocks.begin(), right.liveBlocks.end(), block) !=
+                                right.liveBlocks.end()) {
+                                overlapsLifetime = true;
+                                break;
+                            }
                         }
                     }
                 }

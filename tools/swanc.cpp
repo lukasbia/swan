@@ -45,6 +45,7 @@ struct Options {
     std::string cpu;
     std::vector<std::string> moduleSearchPaths;
     unsigned optimizationLevel{2};
+    bool unprovedContracts{false};
     std::vector<std::string> sources;
 };
 
@@ -54,6 +55,7 @@ void printUsage(std::ostream& output) {
               "  -h, --help             Show this help\n"
               "  --version              Show compiler version\n"
               "  -O0 .. -O3             Set optimization level\n"
+              "  --unproved             Disable compile-time contract proof enforcement\n"
               "  -c, --emit-object      Emit a native object file\n"
               "  --emit-llvm            Emit textual LLVM IR\n"
               "  -o <path>              Set output path (executable by default)\n"
@@ -72,6 +74,8 @@ bool parseOptions(int argc, char** argv, Options& options, bool& showHelp, bool&
             showVersion = true;
         } else if (argument == "-c" || argument == "--emit-object") {
             options.mode = OutputMode::Object;
+        } else if (argument == "--unproved") {
+            options.unprovedContracts = true;
         } else if (argument == "--emit-llvm") {
             options.mode = OutputMode::LLVMIR;
         } else if (argument == "-o" || argument == "--target" || argument == "--cpu" ||
@@ -230,6 +234,7 @@ int compileSource(const std::string& filename, const Options& options,
 
     swanc::CompilerOptions compilerOptions;
     compilerOptions.optimizationLevel = irOptimizationLevel(options.optimizationLevel);
+    compilerOptions.unprovedContracts = options.unprovedContracts;
     compilerOptions.moduleSearchPaths = options.moduleSearchPaths;
     // Release archives are relocatable: stdlib lives next to bin/swanc at
     // ../share/swan/stdlib. Keep explicit -I paths first, then try this path.
@@ -315,7 +320,8 @@ int compileSource(const std::string& filename, const Options& options,
 
     swanc::llvm_backend::LLVMObjectResult object;
     stage = swanc::llvm_backend::TargetCodeGenerator::run(
-        llvmModule, object, options.targetTriple, options.cpu
+        llvmModule, object, options.targetTriple, options.cpu,
+        options.optimizationLevel
     );
     if (!stage.ready()) {
         for (const auto& diagnostic : stage.diagnostics)

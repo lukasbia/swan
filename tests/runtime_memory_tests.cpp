@@ -22,7 +22,8 @@ int main() {
     SwanMemoryStats allocated{};
     __swan_memory_stats(&allocated);
     assert(allocated.live_objects == 1);
-    assert(allocated.live_bytes >= sizeof(std::size_t));
+    // Runtime memory statistics include the managed header, not only payload.
+    assert(allocated.live_bytes > sizeof(std::size_t));
 
     __swan_retain(object);
     __swan_release(object);
