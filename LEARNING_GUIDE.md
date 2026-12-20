@@ -314,10 +314,10 @@ fn greet(name str, punctuation str = "!")
 
 ### Preconditions and postconditions
 
-Function contracts are written at the beginning of a function body. Every
-`requires` condition is checked before the function's statements run. Every
-`ensures` condition is checked immediately before each return; within an
-`ensures` expression, `result` refers to the value being returned.
+Function contracts are written at the beginning of a function body. A caller
+must prove every `requires` clause using its supplied arguments. The function
+must prove every `ensures` clause for each return path; within an `ensures`
+expression, `result` refers to the value being returned.
 
 ```swan
 fn bounded(value int, upper int) -> int
@@ -326,10 +326,13 @@ fn bounded(value int, upper int) -> int
     return upper
 ```
 
-Contracts are compile-time proof obligations; no contract checks or failure
-branches are emitted into the runtime program. Put all `requires` clauses
-before all `ensures` clauses. Contracts belong at the start of the function
-body, before ordinary statements.
+Contracts are compile-time proof obligations. No contract checks, guards, or
+failure branches are emitted into the runtime program. The current conservative
+prover supports constant integer/boolean expressions and structural identities;
+it rejects obligations it cannot prove rather than assuming they are true.
+`--unproved` explicitly disables proof enforcement for exploratory builds.
+Put all `requires` clauses before all `ensures` clauses. Contracts belong at
+the start of the function body, before ordinary statements.
 
 ### Operators
 
