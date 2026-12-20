@@ -158,7 +158,14 @@ struct alignas(std::max_align_t) ObjectHeader {
     std::size_t size{0};
     void (*destroy)(void*){nullptr};
     QuotaLease* quotaLease{nullptr};
+    ObjectHeader* registryNext{nullptr};
 };
+
+void* objectForHeader(ObjectHeader* header) noexcept {
+    const std::size_t offset = sizeof(ObjectHeader) +
+        (header->quotaLease ? sizeof(QuotaLease) : 0);
+    return static_cast<void*>(reinterpret_cast<unsigned char*>(header) + offset);
+}
 
 // A small C++-runtime-independent lock. The generated Swan executable links
 // this runtime as a static archive; using pthread-backed shared_mutex here
@@ -183,9 +190,11 @@ private:
     std::atomic_flag flag_;
 };
 
+constexpr std::size_t AllocationBucketCount = 256;
+
 struct AllocationShard {
     RegistryMutex mutex;
-    std::unordered_map<void*, ObjectHeader*> entries;
+    std::array<ObjectHeader*, AllocationBucketCount> buckets{};
 };
 
 // Sharding keeps unrelated objects from contending on one global registry
@@ -199,9 +208,43 @@ std::array<AllocationShard, AllocationShardCount>& allocationShards() {
     return shards;
 }
 
+std::size_t allocationBucket(void* object) noexcept {
+    const auto hash = std::hash<void*>{}(object);
+    return (hash / AllocationShardCount) % AllocationBucketCount;
+}
+
 AllocationShard& allocationShard(void* object) noexcept {
     const auto hash = std::hash<void*>{}(object);
     return allocationShards()[hash % AllocationShardCount];
+}
+
+ObjectHeader* findAllocationLocked(AllocationShard& shard, void* object) noexcept {
+    for (ObjectHeader* header = shard.buckets[allocationBucket(object)];
+         header; header = header->registryNext) {
+        if (objectForHeader(header) == object) return header;
+    }
+    return nullptr;
+}
+
+bool insertAllocationLocked(AllocationShard& shard, void* object,
+                            ObjectHeader* header) noexcept {
+    auto& bucket = shard.buckets[allocationBucket(object)];
+    for (ObjectHeader* current = bucket; current; current = current->registryNext)
+        if (objectForHeader(current) == object) return false;
+    header->registryNext = bucket;
+    bucket = header;
+    return true;
+}
+
+bool removeAllocationLocked(AllocationShard& shard, void* object,
+                            ObjectHeader* expected) noexcept {
+    auto* link = &shard.buckets[allocationBucket(object)];
+    while (*link && objectForHeader(*link) != object)
+        link = &(*link)->registryNext;
+    if (!*link || *link != expected) return false;
+    *link = expected->registryNext;
+    expected->registryNext = nullptr;
+    return true;
 }
 std::atomic<std::uint64_t> liveBytes{0};
 std::atomic<std::uint64_t> liveObjects{0};
@@ -328,7 +371,7 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
     auto& shard = allocationShard(payload);
     try {
         std::lock_guard<RegistryMutex> lock(shard.mutex);
-        const auto inserted = shard.entries.emplace(payload, header).second;
+        const bool inserted = insertAllocationLocked(shard, payload, header);
         if (!inserted) {
             if (header->quotaLease) {
                 header->quotaLease->release();
@@ -368,13 +411,13 @@ extern "C" void __swan_retain(void* object) {
     if (!object) return;
     auto& shard = allocationShard(object);
     std::lock_guard<RegistryMutex> lock(shard.mutex);
-    const auto found = shard.entries.find(object);
-    if (found == shard.entries.end()) {
+    ObjectHeader* header = findAllocationLocked(shard, object);
+    if (!header) {
         invalidReferenceOperations.fetch_add(1, std::memory_order_relaxed);
         return;
     }
 
-    auto& references = found->second->references;
+    auto& references = header->references;
     auto count = references.load(std::memory_order_relaxed);
     for (;;) {
         // A zero count is the terminal state of an object whose final release
@@ -403,12 +446,11 @@ extern "C" void __swan_release(void* object) {
         // atomic count still arbitrates ownership across independent callers.
         auto& shard = allocationShard(object);
         std::lock_guard<RegistryMutex> lock(shard.mutex);
-        const auto found = shard.entries.find(object);
-        if (found == shard.entries.end()) {
+        header = findAllocationLocked(shard, object);
+        if (!header) {
             invalidReferenceOperations.fetch_add(1, std::memory_order_relaxed);
             return;
         }
-        header = found->second;
         auto count = header->references.load(std::memory_order_relaxed);
         for (;;) {
             // Saturation is deliberately permanent: decrementing a saturated
@@ -431,11 +473,9 @@ extern "C" void __swan_release(void* object) {
     {
         auto& shard = allocationShard(object);
         std::lock_guard<RegistryMutex> lock(shard.mutex);
-        const auto found = shard.entries.find(object);
-        if (found == shard.entries.end() || found->second != header) return;
         // The zero reference count prevents new retains/releases from touching
         // the payload while it waits for this exclusive shard removal.
-        shard.entries.erase(found);
+        if (!removeAllocationLocked(shard, object, header)) return;
     }
 
     liveBytes.fetch_sub(header->size, std::memory_order_relaxed);
