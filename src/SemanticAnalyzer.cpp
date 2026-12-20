@@ -1865,7 +1865,7 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
             }
         };
         checkReturns(checkReturns,statement.body);
-        if(!sawReturn&&canonicalType(statement.annotation)=="void")
+        if(!blockAlwaysReturns(statement.body,model_.exhaustiveMatches)&&canonicalType(statement.annotation)=="void")
             for(const auto& condition:statement.ensuresConditions)
                 if(condition&&!proveContract(*condition))
                     report("Cannot prove 'ensures' condition on implicit void return (--unproved bypasses proof enforcement)",condition->location);
