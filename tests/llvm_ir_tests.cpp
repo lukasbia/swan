@@ -572,6 +572,63 @@ int main() {
             ++stackArrayBoundsFailureBlocks;
     assert(stackArrayBoundsFailureBlocks == 1);
 
+    // Nonescaping primitive arrays larger than the old 4 KiB per-array
+    // threshold still use stack storage, within the per-function stack budget.
+    ir::Module largerStackArraySource;
+    largerStackArraySource.name = "llvm.larger.stack.array.test";
+    ir::Function largerStackArrayFunction;
+    largerStackArrayFunction.name = "larger_stack_array";
+    largerStackArrayFunction.returnType = {ir::TypeKind::Int, "i64"};
+    ir::BasicBlock largerStackArrayEntry;
+    largerStackArrayEntry.id = 1;
+    largerStackArrayEntry.name = "entry";
+    std::vector<ir::ValueId> largerArrayElements;
+    for (ir::ValueId id = 1; id <= 600; ++id) {
+        ir::Instruction value;
+        value.opcode = ir::Opcode::Constant;
+        value.result = id;
+        value.type = {ir::TypeKind::Int, "i64"};
+        value.text = std::to_string(id);
+        largerStackArrayEntry.instructions.push_back(value);
+        largerArrayElements.push_back(id);
+    }
+    ir::Instruction largerStackArrayLiteral;
+    largerStackArrayLiteral.opcode = ir::Opcode::ArrayConstruct;
+    largerStackArrayLiteral.result = 601;
+    largerStackArrayLiteral.type = {ir::TypeKind::Array, "Array<Int>"};
+    largerStackArrayLiteral.operands = std::move(largerArrayElements);
+    largerStackArrayEntry.instructions.push_back(largerStackArrayLiteral);
+    ir::Instruction largerArrayIndex;
+    largerArrayIndex.opcode = ir::Opcode::Constant;
+    largerArrayIndex.result = 602;
+    largerArrayIndex.type = {ir::TypeKind::Int, "i64"};
+    largerArrayIndex.text = "0";
+    largerStackArrayEntry.instructions.push_back(largerArrayIndex);
+    ir::Instruction largerArrayRead;
+    largerArrayRead.opcode = ir::Opcode::GetIndex;
+    largerArrayRead.result = 603;
+    largerArrayRead.type = {ir::TypeKind::Int, "i64"};
+    largerArrayRead.operands = {601, 602};
+    largerStackArrayEntry.instructions.push_back(largerArrayRead);
+    largerStackArrayEntry.terminator.kind = ir::Terminator::Kind::Return;
+    largerStackArrayEntry.terminator.value = 603;
+    largerStackArrayFunction.blocks.push_back(largerStackArrayEntry);
+    largerStackArraySource.functions.push_back(largerStackArrayFunction);
+    auto largerStackArrayGenerated =
+        llvm_backend::IRGenerator{}.generate(largerStackArraySource);
+    assert(largerStackArrayGenerated.ok());
+    assert(!largerStackArrayGenerated.module->getFunction("__swan_array_new"));
+    auto* largerStackLLVMFunction =
+        largerStackArrayGenerated.module->getFunction("larger_stack_array");
+    assert(largerStackLLVMFunction);
+    bool hasLargerStackArrayElements = false;
+    for (const auto& instruction : largerStackLLVMFunction->getEntryBlock()) {
+        const auto* allocation = llvm::dyn_cast<llvm::AllocaInst>(&instruction);
+        hasLargerStackArrayElements = hasLargerStackArrayElements ||
+            (allocation && allocation->getName() == "array.stack.elements");
+    }
+    assert(hasLargerStackArrayElements);
+
     // CMM may surround a local array move with ownership bookkeeping. Those
     // calls are removed only when every alias is proven local and nonescaping.
     ir::Module storedStackArraySource;

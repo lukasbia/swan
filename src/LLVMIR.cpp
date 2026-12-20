@@ -697,6 +697,12 @@ LLVMModuleResult IRGenerator::generate(const ir::Module& src) const {
    }
    return false;
   };
+  // Bound stack promotion by a per-function budget rather than an arbitrary
+  // 4 KiB per-array limit. This safely promotes larger nonescaping primitive
+  // arrays while preventing many individually-small arrays from creating an
+  // unexpectedly large stack frame.
+  constexpr std::uint64_t StackArrayBudgetBytes = 16 * 1024;
+  std::uint64_t plannedStackArrayBytes = 0;
   for (const auto& sourceBlock : f.blocks) {
    for (const auto& instruction : sourceBlock.instructions) {
     if (instruction.opcode != ir::Opcode::ArrayConstruct || !instruction.result) continue;
@@ -706,8 +712,12 @@ LLVMModuleResult IRGenerator::generate(const ir::Module& src) const {
      continue;
     const auto stackElementSize = r.module->getDataLayout().getTypeAllocSize(elementLLVM);
     if (stackElementSize.isScalable() || !stackElementSize.getFixedValue() ||
-        instruction.operands.size() > 4096 / stackElementSize.getFixedValue())
+        instruction.operands.size() >
+         (StackArrayBudgetBytes - plannedStackArrayBytes) /
+          stackElementSize.getFixedValue())
      continue;
+    const std::uint64_t candidateStackBytes =
+     instruction.operands.size() * stackElementSize.getFixedValue();
 
     bool safe = !hasTerminatorUse(instruction.result);
     bool observedUse = false;
@@ -787,6 +797,7 @@ LLVMModuleResult IRGenerator::generate(const ir::Module& src) const {
      if (!safe) break;
     }
     if (!safe) continue;
+    plannedStackArrayBytes += candidateStackBytes;
     stackArrayConstructs.insert(instruction.result);
     stackArrayValues.insert(instruction.result);
     for (auto slot : candidateSlots) {
