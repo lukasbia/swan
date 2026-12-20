@@ -50,27 +50,33 @@ QuotaRegistryMap& quotaRegistryMap() {
 }
 
 struct QuotaLease {
-    QuotaLease(SwanRuntimeContext* owner, std::uint64_t amount,
-               std::shared_ptr<QuotaLeaseRegistry> ownerRegistry)
-        : context(owner), bytes(amount), registry(std::move(ownerRegistry)) {}
+    QuotaLease() = default;
+    QuotaLease(const QuotaLease&) = delete;
+    QuotaLease& operator=(const QuotaLease&) = delete;
 
     ~QuotaLease() {
         if (registry) registry->remove(this);
     }
 
+    void initialize(SwanRuntimeContext* owner, std::uint64_t amount,
+                    std::shared_ptr<QuotaLeaseRegistry> ownerRegistry) noexcept {
+        context = owner;
+        bytes = amount;
+        registry = std::move(ownerRegistry);
+    }
+
     void release() noexcept {
         // Context teardown and object release serialize on this lease. The
-        // registry owns no lease objects, so freeing an object unregisters
-        // its lease immediately instead of retaining one cleanup closure per
-        // allocation until the run ends.
+        // lease is embedded in ObjectHeader, avoiding a second heap allocation
+        // and shared_ptr control block for every managed object.
         std::lock_guard<std::mutex> lock(mutex);
         SwanRuntimeContext* owner = context;
         context = nullptr;
         if (owner) swan_runtime_release_memory(owner, bytes);
     }
 
-    SwanRuntimeContext* context;
-    std::uint64_t bytes;
+    SwanRuntimeContext* context{nullptr};
+    std::uint64_t bytes{0};
     std::shared_ptr<QuotaLeaseRegistry> registry;
     std::mutex mutex;
 };
@@ -135,7 +141,7 @@ struct alignas(std::max_align_t) ObjectHeader {
     std::atomic<std::size_t> references{1};
     std::size_t size{0};
     void (*destroy)(void*){nullptr};
-    std::shared_ptr<QuotaLease> quotaLease;
+    QuotaLease quotaLease;
 };
 
 // A small C++-runtime-independent lock. The generated Swan executable links
@@ -211,7 +217,8 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
     // cleanup-closure allocation for every object created during the run.
     SwanRuntimeContext* context = swan_runtime_current();
     bool taskEntered = false;
-    std::shared_ptr<QuotaLease> quotaLease;
+    std::shared_ptr<QuotaLeaseRegistry> quotaRegistry;
+    std::uint64_t allocationCharge = 0;
     if (context) {
         if (!swan_runtime_task_enter(context)) {
             allocationFailures.fetch_add(1, std::memory_order_relaxed);
@@ -230,7 +237,7 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
         return nullptr;
     }
     if (context) {
-        const uint64_t allocationCharge =
+        allocationCharge =
             requestedSize + static_cast<uint64_t>(sizeof(ObjectHeader));
         if (!swan_runtime_reserve_memory(context, allocationCharge)) {
             swan_runtime_task_leave(context);
@@ -238,17 +245,11 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
             return nullptr;
         }
         try {
-            auto registry = quotaRegistryFor(context);
-            if (registry) {
-                quotaLease = std::make_shared<QuotaLease>(
-                    context, allocationCharge, std::move(registry));
-                if (!quotaLease->registry->add(quotaLease.get()))
-                    quotaLease.reset();
-            }
+            quotaRegistry = quotaRegistryFor(context);
         } catch (...) {
-            quotaLease.reset();
+            quotaRegistry.reset();
         }
-        if (!quotaLease) {
+        if (!quotaRegistry) {
             swan_runtime_release_memory(context, allocationCharge);
             reportAllocationFailure(context,
                                     "Unable to register managed allocation quota lease");
@@ -261,7 +262,7 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
     const auto size = static_cast<std::size_t>(requestedSize);
     void* allocation = std::malloc(sizeof(ObjectHeader) + size);
     if (!allocation) {
-        if (quotaLease) quotaLease->release();
+        if (context) swan_runtime_release_memory(context, allocationCharge);
         if (taskEntered)
             reportAllocationFailure(context, "Managed allocation failed");
         if (taskEntered) swan_runtime_task_leave(context);
@@ -272,7 +273,30 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
     auto* header = new (allocation) ObjectHeader{};
     header->size = size;
     header->destroy = destroy;
-    header->quotaLease = std::move(quotaLease);
+    if (context) {
+        header->quotaLease.initialize(context, allocationCharge, std::move(quotaRegistry));
+        try {
+            if (!header->quotaLease.registry->add(&header->quotaLease)) {
+                header->quotaLease.release();
+                header->~ObjectHeader();
+                std::free(allocation);
+                reportAllocationFailure(context,
+                                        "Unable to register managed allocation quota lease");
+                swan_runtime_task_leave(context);
+                allocationFailures.fetch_add(1, std::memory_order_relaxed);
+                return nullptr;
+            }
+        } catch (...) {
+            header->quotaLease.release();
+            header->~ObjectHeader();
+            std::free(allocation);
+            reportAllocationFailure(context,
+                                    "Unable to register managed allocation quota lease");
+            swan_runtime_task_leave(context);
+            allocationFailures.fetch_add(1, std::memory_order_relaxed);
+            return nullptr;
+        }
+    }
     void* payload = static_cast<void*>(header + 1);
     if (size) std::memset(payload, 0, size);
 
@@ -281,7 +305,7 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
         std::lock_guard<RegistryMutex> lock(shard.mutex);
         const auto inserted = shard.entries.emplace(payload, header).second;
         if (!inserted) {
-            if (header->quotaLease) header->quotaLease->release();
+            header->quotaLease.release();
             header->~ObjectHeader();
             std::free(allocation);
             if (taskEntered)
@@ -291,7 +315,7 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
             return nullptr;
         }
     } catch (...) {
-        if (header->quotaLease) header->quotaLease->release();
+        header->quotaLease.release();
         header->~ObjectHeader();
         std::free(allocation);
         if (taskEntered)
@@ -386,7 +410,7 @@ extern "C" void __swan_release(void* object) {
     liveBytes.fetch_sub(header->size, std::memory_order_relaxed);
     liveObjects.fetch_sub(1, std::memory_order_relaxed);
     if (header->destroy) header->destroy(object);
-    if (header->quotaLease) header->quotaLease->release();
+    header->quotaLease.release();
     header->~ObjectHeader();
     std::free(header);
 }
