@@ -26,7 +26,7 @@ static void testSwanKeywords() {
         "fn return async await let var const struct enum root class if else "
         "match case guard for while in break continue as is upto true false "
         "none pass try init deinit null throw rethrow catch then alloc public "
-        "private internal protected bool int float union switch operator extern static inline requires ensures "
+        "private internal protected bool int float void union switch operator extern static inline requires ensures "
         "thread_fn new cast type namespace export import not final pre post");
     const auto result = lexer.tokenize();
     CHECK(result.ok());
@@ -35,8 +35,8 @@ static void testSwanKeywords() {
         if (token.kind != TokenKind::Newline && token.kind != TokenKind::EndOfFile)
             words.push_back(token.lexeme);
     }
-    if (words.size() != 63) std::cerr << "keyword token count: " << words.size() << "\n";
-    CHECK(words.size() == 63);
+    if (words.size() != 64) std::cerr << "keyword token count: " << words.size() << "\n";
+    CHECK(words.size() == 64);
     CHECK(words.front() == "fn");
     CHECK(words[words.size() - 1] == "post");
     for (const auto& token : result.tokens) {
@@ -45,6 +45,7 @@ static void testSwanKeywords() {
         if (token.lexeme == "public" || token.lexeme == "private" ||
             token.lexeme == "internal" || token.lexeme == "protected")
             CHECK(token.kind == TokenKind::KwReserved);
+        if (token.lexeme == "void") CHECK(token.kind == TokenKind::KwReserved);
         if (token.lexeme == "requires") CHECK(token.kind == TokenKind::KwRequires);
         if (token.lexeme == "ensures") CHECK(token.kind == TokenKind::KwEnsures);
         if (token.lexeme == "then") CHECK(token.kind == TokenKind::KwThen);
