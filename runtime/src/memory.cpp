@@ -140,7 +140,6 @@ std::shared_ptr<QuotaLeaseRegistry> quotaRegistryFor(SwanRuntimeContext* context
 struct alignas(std::max_align_t) ObjectHeader {
     std::atomic<std::size_t> references{1};
     std::size_t size{0};
-    std::size_t payloadOffset{0};
     void (*destroy)(void*){nullptr};
     QuotaLease* quotaLease{nullptr};
 };
@@ -286,7 +285,6 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
 
     auto* header = new (allocation) ObjectHeader{};
     header->size = size;
-    header->payloadOffset = payloadOffset;
     header->destroy = destroy;
     if (context) {
         auto* lease = new (static_cast<unsigned char*>(allocation) + sizeof(ObjectHeader))
