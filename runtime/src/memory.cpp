@@ -399,7 +399,9 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
         return nullptr;
     }
 
-    const auto bytes = liveBytes.fetch_add(size, std::memory_order_relaxed) + size;
+    const std::size_t allocationBytes = payloadOffset + size;
+    const auto bytes = liveBytes.fetch_add(allocationBytes, std::memory_order_relaxed) +
+        allocationBytes;
     const auto objects = liveObjects.fetch_add(1, std::memory_order_relaxed) + 1;
     updatePeak(peakBytes, bytes);
     updatePeak(peakObjects, objects);
@@ -478,7 +480,9 @@ extern "C" void __swan_release(void* object) {
         if (!removeAllocationLocked(shard, object, header)) return;
     }
 
-    liveBytes.fetch_sub(header->size, std::memory_order_relaxed);
+    const std::size_t allocationBytes = sizeof(ObjectHeader) +
+        (header->quotaLease ? sizeof(QuotaLease) : 0) + header->size;
+    liveBytes.fetch_sub(allocationBytes, std::memory_order_relaxed);
     liveObjects.fetch_sub(1, std::memory_order_relaxed);
     if (header->destroy) header->destroy(object);
     if (header->quotaLease) {
