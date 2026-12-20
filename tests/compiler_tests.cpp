@@ -1072,7 +1072,7 @@ int main() {
             "        index += 1\n"
             "    then\n"
             "        print(index)\n"
-            "    return index\n",
+            "    return limit\n",
             "contracts-and-then.swan");
         assert(contractCompilation.ok());
         assert(swanc::hir::Verifier::verify(contractCompilation.hirModule).empty());

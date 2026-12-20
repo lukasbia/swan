@@ -976,6 +976,22 @@ int main() {
         "    ensures result == b\n"
         "    return b\n");
     assert(contracts.ok());
+    auto provenCall = analyze(
+        "fn bounded(a u64, b u64) -> u64\n"
+        "    requires a <= b\n"
+        "    ensures result == b\n"
+        "    return b\n"
+        "fn main() -> void\n"
+        "    bounded(4, 9)\n");
+    assert(provenCall.ok());
+    auto unprovedCall = analyze(
+        "fn bounded(a u64, b u64) -> u64\n"
+        "    requires a <= b\n"
+        "    ensures result == b\n"
+        "    return b\n"
+        "fn main() -> void\n"
+        "    bounded(9, 4)\n");
+    assert(!unprovedCall.ok());
     auto invalidContractType = analyze(
         "fn bounded(a u64) -> u64\n"
         "    requires a\n"
