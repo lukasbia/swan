@@ -126,6 +126,15 @@ void StackPlanner::run(const mir::Module& module, Plan& plan) {
                             graph[destination].insert(value);
                             graph[value].insert(destination);
                         }
+                        // A copy reads its source while defining its
+                        // destination. They cannot occupy the same frame bytes
+                        // unless lowering explicitly models a move.
+                        for (auto operand : statement->operands) {
+                            if (!operand || operand >= graph.size() || operand == destination)
+                                continue;
+                            graph[destination].insert(operand);
+                            graph[operand].insert(destination);
+                        }
                     }
                     live.erase(destination);
                 }
@@ -164,7 +173,8 @@ void StackPlanner::run(const mir::Module& module, Plan& plan) {
                     std::max<std::size_t>(1, item.alignment);
                 if (!slot.reusable || slot.size < item.size ||
                     slot.alignment % requestedAlignment != 0 ||
-                    slot.offset % requestedAlignment != 0)
+                    slot.offset % requestedAlignment != 0 ||
+                    item.liveBlocks.empty() || slot.liveBlocks.empty())
                     continue;
 
                 bool canShare = false;

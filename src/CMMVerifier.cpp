@@ -11,6 +11,7 @@ namespace {
 // in one block, so the verifier must validate the same finer-grained property.
 bool instructionLifetimesDisjoint(const mir::Function& function,
                                   mir::LocalId left, mir::LocalId right) {
+    if (function.blocks.empty()) return false;
     const auto flow = mir::DataflowAnalysis::run(function);
     if (!flow.ok()) return false;
     std::unordered_map<mir::BlockId, const mir::BlockDataflow*> byBlock;
@@ -169,21 +170,22 @@ std::vector<Diagnostic> Verifier::verify(const mir::Module& module, const Plan& 
                     ? right.offset - left.offset < left.size
                     : left.offset - right.offset < right.size;
                 if (!overlapsBytes) continue;
+                // Empty block facts are unknown, never evidence that two
+                // values have disjoint lifetimes. This also prevents a stale
+                // or incomplete planner result from manufacturing a reuse.
                 bool overlapsLifetime = true;
-                // Locals with destructors use block-conservative lifetime
-                // facts because cleanup may extend their effective lifetime.
-                // Trivial/drop-free locals can use the independently verified
-                // instruction-level interference proof used by StackPlanner.
-                if (!left.needsDrop && !right.needsDrop) {
-                    overlapsLifetime = !instructionLifetimesDisjoint(
-                        function, leftLocal.id, rightLocal.id);
-                } else if (!left.liveBlocks.empty() && !right.liveBlocks.empty()) {
-                    overlapsLifetime = false;
-                    for (const auto block : left.liveBlocks) {
-                        if (std::find(right.liveBlocks.begin(), right.liveBlocks.end(), block) !=
-                            right.liveBlocks.end()) {
-                            overlapsLifetime = true;
-                            break;
+                if (!left.liveBlocks.empty() && !right.liveBlocks.empty()) {
+                    if (!left.needsDrop && !right.needsDrop) {
+                        overlapsLifetime = !instructionLifetimesDisjoint(
+                            function, leftLocal.id, rightLocal.id);
+                    } else {
+                        overlapsLifetime = false;
+                        for (const auto block : left.liveBlocks) {
+                            if (std::find(right.liveBlocks.begin(), right.liveBlocks.end(), block) !=
+                                right.liveBlocks.end()) {
+                                overlapsLifetime = true;
+                                break;
+                            }
                         }
                     }
                 }
