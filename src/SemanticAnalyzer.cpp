@@ -2513,6 +2513,7 @@ AnalysisResult SemanticAnalyzer::analyze(const ast::Program& program) {
     catchDepth_ = 0;
     currentReturnType_.clear();
     currentAggregateType_.clear();
+    currentContractAssumptions_.clear();
     symbolsDeclared_ = 0;
     hasTraitDeclarations_ = false;
     scopes_.push_back(Scope{});
