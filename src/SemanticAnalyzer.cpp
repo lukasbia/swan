@@ -1891,6 +1891,8 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
             if (!type.empty() && canonicalType(type) != "bool" &&
                 canonicalType(type) != "Bool")
                 report("'requires' condition must have type bool", condition->location);
+            if (!options_.unprovedContracts)
+                currentContractAssumptions_.push_back(condition.get());
         }
     }
     if (!statement.ensuresConditions.empty()) {
@@ -1916,9 +1918,6 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
         }
         leaveScope();
     }
-    if (!options_.unprovedContracts)
-        for (const auto& requirement : statement.requiresConditions)
-            if (requirement) currentContractAssumptions_.push_back(requirement.get());
     analyzeStatements(statement.body);
     if (!options_.unprovedContracts && !statement.ensuresConditions.empty()) {
         bool sawReturn=false;
