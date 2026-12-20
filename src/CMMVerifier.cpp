@@ -32,7 +32,15 @@ bool instructionLifetimesDisjoint(const mir::Function& function,
              statement != block.statements.rend(); ++statement) {
             if (statement->kind == mir::StatementKind::Assign &&
                 statement->destination) {
-                live.erase(statement->destination);
+                const auto destination = statement->destination;
+                if ((destination == left &&
+                     std::find(statement->operands.begin(), statement->operands.end(), right) !=
+                         statement->operands.end()) ||
+                    (destination == right &&
+                     std::find(statement->operands.begin(), statement->operands.end(), left) !=
+                         statement->operands.end()))
+                    return false;
+                live.erase(destination);
             }
             live.insert(statement->operands.begin(), statement->operands.end());
             if (containsPair(live)) return false;
