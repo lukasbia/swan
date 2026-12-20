@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 
-static swanc::semantic::AnalysisResult analyze(const std::string& source) {
+static swanc::semantic::AnalysisResult analyze(const std::string& source, bool unproved = false) {
     swanc::Lexer lexer(source, "semantic-test.swan");
     auto lexed = lexer.tokenize();
     assert(lexed.ok());
@@ -21,7 +21,9 @@ static swanc::semantic::AnalysisResult analyze(const std::string& source) {
                          diagnostic.message.c_str());
     }
     assert(parsed.ok());
-    swanc::semantic::SemanticAnalyzer analyzer;
+    swanc::semantic::AnalysisOptions options;
+    options.unprovedContracts = unproved;
+    swanc::semantic::SemanticAnalyzer analyzer(std::move(options));
     return analyzer.analyze(parsed);
 }
 
@@ -992,6 +994,15 @@ int main() {
         "fn main() -> void\n"
         "    bounded(9, 4)\n");
     assert(!unprovedCall.ok());
+    auto bypassedCall = analyze(
+        "fn bounded(a u64, b u64) -> u64\n"
+        "    requires a <= b\n"
+        "    ensures result == b\n"
+        "    return b\n"
+        "fn main() -> void\n"
+        "    bounded(9, 4)\n",
+        true);
+    assert(bypassedCall.ok());
     auto invalidContractType = analyze(
         "fn bounded(a u64) -> u64\n"
         "    requires a\n"
