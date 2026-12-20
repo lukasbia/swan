@@ -58,6 +58,7 @@ struct SymbolInfo {
     std::vector<std::string> parameterTypes;
     std::vector<std::string> genericParameters;
     std::vector<GenericParameterInfo> genericParameterDetails;
+    const ast::Stmt* declaration{nullptr};
 };
 
 struct GenericInstantiationInfo {

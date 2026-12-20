@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <functional>
+#include <optional>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
@@ -147,6 +148,51 @@ std::string substituteGenericType(
     return result;
 }
 
+
+using ContractBindings = std::unordered_map<std::string, const ast::Expr*>;
+
+bool sameContractExpr(const ast::Expr& a, const ast::Expr& b) {
+    if (a.kind != b.kind || a.value != b.value || a.arguments.size() != b.arguments.size() ||
+        static_cast<bool>(a.left) != static_cast<bool>(b.left) ||
+        static_cast<bool>(a.right) != static_cast<bool>(b.right)) return false;
+    if (a.left && !sameContractExpr(*a.left, *b.left)) return false;
+    if (a.right && !sameContractExpr(*a.right, *b.right)) return false;
+    for (std::size_t i=0;i<a.arguments.size();++i)
+        if (!a.arguments[i] || !b.arguments[i] ||
+            !sameContractExpr(*a.arguments[i], *b.arguments[i])) return false;
+    return true;
+}
+
+std::optional<std::int64_t> evalContract(const ast::Expr& e,
+    const ContractBindings& bindings, unsigned depth=0) {
+    if (depth>32) return std::nullopt;
+    using K=ast::Expr::Kind;
+    if(e.kind==K::Identifier){auto i=bindings.find(e.value);return i==bindings.end()||!i->second?std::nullopt:evalContract(*i->second,bindings,depth+1);}
+    if(e.kind==K::Integer){std::string v;for(char c:e.value)if(c!='_')v+=c;try{std::size_t n=0;auto x=std::stoll(v,&n,0);if(n==v.size())return x;}catch(...){}return std::nullopt;}
+    if(e.kind==K::Boolean)return e.value=="true"?1:0;
+    if(e.kind==K::Unary&&e.right){auto x=evalContract(*e.right,bindings,depth+1);if(!x)return std::nullopt;if(e.value=="!"||e.value=="not")return !*x;if(e.value=="-")return -*x;if(e.value=="+")return *x;return std::nullopt;}
+    if(e.kind!=K::Binary||!e.left||!e.right)return std::nullopt;
+    auto a=evalContract(*e.left,bindings,depth+1),b=evalContract(*e.right,bindings,depth+1);if(!a||!b)return std::nullopt;
+    const auto&o=e.value;
+    if(o=="+")return *a+*b;if(o=="-")return *a-*b;if(o=="*")return *a**b;
+    if(o=="/"&&*b)return *a / *b;if(o=="%"&&*b)return *a % *b;
+    if(o=="==")return *a==*b;if(o=="!=")return *a!=*b;if(o=="<")return *a<*b;
+    if(o=="<=")return *a<=*b;if(o==">")return *a>*b;if(o==">=")return *a>=*b;
+    if(o=="&&"||o=="and")return (*a!=0)&&(*b!=0);if(o=="||"||o=="or")return (*a!=0)||(*b!=0);
+    return std::nullopt;
+}
+
+bool proveContract(const ast::Expr& e,const ContractBindings& bindings={}) {
+    if(auto v=evalContract(e,bindings))return *v!=0;
+    using K=ast::Expr::Kind;
+    if(e.kind==K::Binary&&e.left&&e.right){
+        const auto&o=e.value;
+        if((o=="=="||o=="<="||o==">=")&&sameContractExpr(*e.left,*e.right))return true;
+        if(o=="&&"||o=="and")return proveContract(*e.left,bindings)&&proveContract(*e.right,bindings);
+        if(o=="||"||o=="or")return proveContract(*e.left,bindings)||proveContract(*e.right,bindings);
+    }
+    return false;
+}
 bool blockAlwaysReturns(
     const std::vector<std::unique_ptr<ast::Stmt>>& statements,
     const std::unordered_set<const ast::Stmt*>& exhaustiveMatches);
@@ -211,6 +257,7 @@ struct SemanticAnalyzer::Symbol {
     std::string returnType;
     SymbolId id{0};
     SourceLocation location{};
+    const ast::Stmt* declaration{nullptr};
     ast::Stmt::Visibility visibility{ast::Stmt::Visibility::Default};
     std::size_t ownerScope{0};
 };
@@ -373,6 +420,8 @@ void SemanticAnalyzer::predeclare(const ast::Stmt& statement) {
                 model_.symbols[symbol.id].parameterTypes = symbol.parameterTypes;
             }
             symbol.returnType = statement.annotation;
+            symbol.declaration = &statement;
+            model_.symbols[symbol.id].declaration = &statement;
             for (const auto& parameter : statement.genericParameters) {
                 symbol.genericParameters.push_back(parameter.name);
                 model_.symbols[symbol.id].genericParameterDetails.push_back(
@@ -1518,6 +1567,20 @@ void SemanticAnalyzer::analyzeCall(const ast::Expr& expression) {
             ? "Task<" + (callable->returnType.empty() ? std::string("void") : callable->returnType) + ">"
             : callable->returnType;
     }
+    if (!options_.unprovedContracts && callable->declaration) {
+        const auto* declaration=callable->declaration;
+        ContractBindings bindings;
+        const auto supplied=std::min(declaration->parameters.size(),expression.arguments.size());
+        for(std::size_t i=0;i<supplied;++i){
+            const auto sep=declaration->parameters[i].find(':');
+            const auto name=declaration->parameters[i].substr(0,sep);
+            if(expression.arguments[i])bindings.emplace(name,expression.arguments[i].get());
+        }
+        for(const auto& requirement:declaration->requiresConditions)
+            if(requirement&&!proveContract(*requirement,bindings))
+                report("Cannot prove callee precondition at this call; only constant integer/boolean expressions and structural identities are currently supported (--unproved bypasses proof enforcement)",expression.location);
+    }
+
 }
 
 void SemanticAnalyzer::bindPattern(
@@ -1773,6 +1836,26 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
         }
     }
     analyzeStatements(statement.body);
+    if (!options_.unprovedContracts && !statement.ensuresConditions.empty()) {
+        bool sawReturn=false;
+        const auto checkReturns=[&](const auto& self,const std::vector<std::unique_ptr<ast::Stmt>>& body)->void{
+            for(const auto& child:body){
+                if(!child||child->kind==ast::Stmt::Kind::Function)continue;
+                if(child->kind==ast::Stmt::Kind::Return){
+                    sawReturn=true;ContractBindings bindings;
+                    if(child->expression)bindings.emplace("result",child->expression.get());
+                    for(const auto& condition:statement.ensuresConditions)
+                        if(condition&&!proveContract(*condition,bindings))
+                            report("Cannot prove 'ensures' condition on this return; only constant integer/boolean expressions and structural identities are currently supported (--unproved bypasses proof enforcement)",child->location);
+                }else{self(self,child->body);self(self,child->alternative);}
+            }
+        };
+        checkReturns(checkReturns,statement.body);
+        if(!sawReturn&&canonicalType(statement.annotation)=="void")
+            for(const auto& condition:statement.ensuresConditions)
+                if(condition&&!proveContract(*condition))
+                    report("Cannot prove 'ensures' condition on implicit void return (--unproved bypasses proof enforcement)",condition->location);
+    }
     if (!statement.isExtern && !statement.annotation.empty() &&
         canonicalType(statement.annotation) != "void" &&
         !blockAlwaysReturns(statement.body, model_.exhaustiveMatches)) {

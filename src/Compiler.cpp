@@ -486,7 +486,9 @@ CompilationResult Compiler::compile(
     }
     result.statistics.hirNodeCount = result.hirModule.nodes.size();
 
-    semantic::SemanticAnalyzer analyzer;
+    semantic::AnalysisOptions semanticOptions;
+    semanticOptions.unprovedContracts = options_.unprovedContracts;
+    semantic::SemanticAnalyzer analyzer(std::move(semanticOptions));
     semantic::AnalysisResult analyzed = analyzer.analyze(combinedProgram);
     if (!analyzed.ok()) {
         for (const semantic::Diagnostic& diagnostic : analyzed.diagnostics) {
