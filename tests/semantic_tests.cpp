@@ -981,7 +981,7 @@ int main() {
         "    return value\n");
     assert(!mismatchedWidths.ok());
     auto contracts = analyze(
-        "fn bounded(a int, b int) -> u64\n"
+        "fn bounded(a int, b int) -> int\n"
         "    requires a <= b\n"
         "    ensures result == b\n"
         "    return b\n");
@@ -992,7 +992,7 @@ int main() {
         "    return value + 1\n");
     assert(!unprovedEnsure.ok());
     auto provenCall = analyze(
-        "fn bounded(a int, b int) -> u64\n"
+        "fn bounded(a int, b int) -> int\n"
         "    requires a <= b\n"
         "    ensures result == b\n"
         "    return b\n"
@@ -1000,16 +1000,16 @@ int main() {
         "    bounded(4, 9)\n");
     assert(provenCall.ok());
     auto assumptionProvesCall = analyze(
-        "fn bounded(a int, b int) -> u64\n"
+        "fn bounded(a int, b int) -> int\n"
         "    requires a <= b\n"
         "    ensures result == b\n"
         "    return b\n"
-        "fn caller(x int, y int) -> u64\n"
+        "fn caller(x int, y int) -> int\n"
         "    requires x <= y\n"
         "    return bounded(x, y)\n");
     assert(assumptionProvesCall.ok());
     auto unprovedCall = analyze(
-        "fn bounded(a int, b int) -> u64\n"
+        "fn bounded(a int, b int) -> int\n"
         "    requires a <= b\n"
         "    ensures result == b\n"
         "    return b\n"
@@ -1017,7 +1017,7 @@ int main() {
         "    bounded(9, 4)\n");
     assert(!unprovedCall.ok());
     auto bypassedCall = analyze(
-        "fn bounded(a int, b int) -> u64\n"
+        "fn bounded(a int, b int) -> int\n"
         "    requires a <= b\n"
         "    ensures result == b\n"
         "    return b\n"
