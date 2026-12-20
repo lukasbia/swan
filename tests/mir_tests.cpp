@@ -50,6 +50,64 @@ int main() {
         assert(plan.diagnostics.empty());
     }
 
+    // Instruction-level stack coloring reuses same-block temporaries only
+    // when their live ranges do not overlap. Simultaneously live operands
+    // must continue to occupy distinct slots.
+    {
+        mir::Module module;
+        mir::Function function;
+        function.name = "same_block_stack_coloring";
+        for (mir::LocalId id = 1; id <= 4; ++id) {
+            mir::LocalDecl local;
+            local.id = id;
+            local.name = "v" + std::to_string(id);
+            local.type = {ir::TypeKind::Int, "Int"};
+            function.locals.push_back(local);
+        }
+        mir::BasicBlock block;
+        block.id = 1;
+        auto assign = [](mir::LocalId destination) {
+            mir::Statement statement;
+            statement.kind = mir::StatementKind::Assign;
+            statement.destination = destination;
+            return statement;
+        };
+        auto use = [](std::initializer_list<mir::LocalId> operands) {
+            mir::Statement statement;
+            statement.kind = mir::StatementKind::Evaluate;
+            statement.operands.assign(operands.begin(), operands.end());
+            return statement;
+        };
+        block.statements = {
+            assign(1), use({1}), assign(2), use({2}),
+            assign(3), assign(4), use({3, 4})
+        };
+        block.terminator.kind = mir::TerminatorKind::Return;
+        function.blocks.push_back(block);
+        module.functions.push_back(function);
+
+        cmm::FunctionFacts facts;
+        facts.name = function.name;
+        for (mir::LocalId id = 1; id <= 4; ++id) {
+            cmm::LocalFacts localFacts;
+            localFacts.local = id;
+            localFacts.storage = cmm::StorageKind::Stack;
+            localFacts.size = 8;
+            localFacts.alignment = 8;
+            localFacts.needsDrop = false;
+            localFacts.liveBlocks = {1};
+            facts.locals.push_back(localFacts);
+        }
+        cmm::Plan plan;
+        plan.analysis.functions.push_back(facts);
+        cmm::StackPlanner::run(module, plan);
+        const auto& allocated = plan.analysis.functions.front();
+        assert(allocated.locals[0].offset == allocated.locals[1].offset);
+        assert(allocated.locals[2].offset != allocated.locals[3].offset);
+        assert(allocated.stackSize == 16);
+        assert(plan.diagnostics.empty());
+    }
+
     // Raw pointers are not managed heap objects. CMM must not emit
     // retain/release operations for copies of them; managed strings remain owned.
     {

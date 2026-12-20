@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <limits>
 #include <unordered_set>
+#include <unordered_map>
 
 namespace swanc::cmm {
 namespace {
@@ -75,12 +76,72 @@ void RegisterPlanner::run(const mir::Module& module, Plan& plan) {
 }
 
 void StackPlanner::run(const mir::Module& module, Plan& plan) {
+    // Build an instruction-level interference graph for locals without
+    // destructors. Block-level liveness is intentionally conservative, but
+    // it prevents two sequential temporaries in the same block from sharing
+    // storage. Drop-bearing values retain the block-based rule below because
+    // their cleanup lifetime can extend beyond their final ordinary use.
+    std::vector<std::unordered_set<mir::LocalId>> interference(module.functions.size());
+    std::vector<bool> hasInstructionLiveness(module.functions.size(), false);
+    for (std::size_t f = 0; f < module.functions.size(); ++f) {
+        const auto& function = module.functions[f];
+        if (function.external || function.blocks.empty()) continue;
+        const auto flow = mir::DataflowAnalysis::run(function);
+        if (!flow.ok()) continue;
+        hasInstructionLiveness[f] = true;
+        auto& graph = interference[f];
+        graph.resize(function.locals.size() + 1);
+        std::unordered_map<mir::BlockId, const mir::BlockDataflow*> byBlock;
+        for (const auto& blockFacts : flow.blocks) byBlock.emplace(blockFacts.block, &blockFacts);
+        auto connectLive = [&](const std::unordered_set<mir::LocalId>& live) {
+            for (auto left = live.begin(); left != live.end(); ++left) {
+                if (!*left || *left >= graph.size()) continue;
+                for (auto right = std::next(left); right != live.end(); ++right) {
+                    if (!*right || *right >= graph.size()) continue;
+                    graph[*left].insert(*right);
+                    graph[*right].insert(*left);
+                }
+            }
+        };
+        for (const auto& block : function.blocks) {
+            const auto found = byBlock.find(block.id);
+            if (found == byBlock.end()) continue; // unreachable block
+            std::unordered_set<mir::LocalId> live(
+                found->second->liveOut.begin(), found->second->liveOut.end());
+            if (block.terminator.condition) live.insert(block.terminator.condition);
+            if (block.terminator.returnValue) live.insert(block.terminator.returnValue);
+            live.insert(block.terminator.callArguments.begin(),
+                        block.terminator.callArguments.end());
+            connectLive(live);
+            for (auto statement = block.statements.rbegin();
+                 statement != block.statements.rend(); ++statement) {
+                if (statement->kind == mir::StatementKind::Assign &&
+                    statement->destination) {
+                    const auto destination = statement->destination;
+                    if (destination < graph.size()) {
+                        for (auto value : live) {
+                            if (!value || value >= graph.size() || value == destination)
+                                continue;
+                            graph[destination].insert(value);
+                            graph[value].insert(destination);
+                        }
+                    }
+                    live.erase(destination);
+                }
+                live.insert(statement->operands.begin(), statement->operands.end());
+                connectLive(live);
+            }
+            connectLive(live); // live-in values at the block entry
+        }
+    }
     struct Slot {
         std::size_t offset{0};
         std::size_t size{0};
         std::size_t alignment{1};
         std::unordered_set<mir::BlockId> liveBlocks;
         bool reusable{false};
+        bool instructionReusable{true};
+        std::vector<mir::LocalId> occupants;
     };
 
     for (std::size_t f = 0; f < module.functions.size() && f < plan.analysis.functions.size(); ++f) {
@@ -97,26 +158,42 @@ void StackPlanner::run(const mir::Module& module, Plan& plan) {
             // Reuse is deliberately block-conservative: two locals may share a
             // slot only when their proven live-block sets are both known and
             // disjoint. Empty facts are not evidence of non-overlap.
-            if (!item.liveBlocks.empty()) {
-                for (auto& slot : slots) {
-                    const std::size_t requestedAlignment =
-                        std::max<std::size_t>(1, item.alignment);
-                    if (!slot.reusable || slot.size < item.size ||
-                        slot.alignment % requestedAlignment != 0 ||
-                        slot.offset % requestedAlignment != 0)
-                        continue;
-                    bool overlaps = false;
-                    for (const auto block : item.liveBlocks) {
-                        if (slot.liveBlocks.count(block)) {
-                            overlaps = true;
+            for (auto& slot : slots) {
+                const std::size_t requestedAlignment =
+                    std::max<std::size_t>(1, item.alignment);
+                if (!slot.reusable || slot.size < item.size ||
+                    slot.alignment % requestedAlignment != 0 ||
+                    slot.offset % requestedAlignment != 0)
+                    continue;
+
+                bool canShare = false;
+                if (!item.needsDrop && slot.instructionReusable &&
+                    f < hasInstructionLiveness.size() && hasInstructionLiveness[f]) {
+                    canShare = true;
+                    for (auto occupant : slot.occupants) {
+                        if (occupant >= interference[f].size() ||
+                            interference[f][occupant].count(local)) {
+                            canShare = false;
                             break;
                         }
                     }
-                    if (overlaps) continue;
-                    slot.liveBlocks.insert(item.liveBlocks.begin(), item.liveBlocks.end());
-                    item.offset = slot.offset;
-                    return;
+                } else if (!item.liveBlocks.empty()) {
+                    // Fallback for drop-bearing values and functions without
+                    // usable instruction-level CFG/liveness information.
+                    canShare = true;
+                    for (const auto block : item.liveBlocks) {
+                        if (slot.liveBlocks.count(block)) {
+                            canShare = false;
+                            break;
+                        }
+                    }
                 }
+                if (!canShare) continue;
+                slot.liveBlocks.insert(item.liveBlocks.begin(), item.liveBlocks.end());
+                slot.occupants.push_back(local);
+                slot.instructionReusable = slot.instructionReusable && !item.needsDrop;
+                item.offset = slot.offset;
+                return;
             }
 
             const std::size_t alignment = std::max<std::size_t>(1, item.alignment);
@@ -133,7 +210,11 @@ void StackPlanner::run(const mir::Module& module, Plan& plan) {
             slot.size = item.size;
             slot.alignment = alignment;
             slot.liveBlocks.insert(item.liveBlocks.begin(), item.liveBlocks.end());
-            slot.reusable = !item.liveBlocks.empty();
+            slot.reusable = !item.liveBlocks.empty() ||
+                (f < hasInstructionLiveness.size() && hasInstructionLiveness[f] &&
+                 !item.needsDrop);
+            slot.instructionReusable = !item.needsDrop;
+            slot.occupants.push_back(local);
             slots.push_back(std::move(slot));
         };
 
