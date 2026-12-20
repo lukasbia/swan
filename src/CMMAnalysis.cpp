@@ -523,7 +523,20 @@ void EscapeAnalysis::run(const mir::Module& module, AnalysisResult& result) {
                     }
                     break;
                 }
-                case ir::Opcode::SetMember:
+                case ir::Opcode::SetMember: {
+                    // A field written into a proven local aggregate does not
+                    // escape merely because it is stored in a member. If that
+                    // aggregate later escapes, the fixed-point propagation
+                    // below promotes the field value with it.
+                    const auto* receiver = statement.operands.size() == 2
+                        ? function.local(statement.operands.front()) : nullptr;
+                    const bool localAggregateStorage =
+                        receiver && receiver->storageAddress && !receiver->argument &&
+                        resolvedType(module, *receiver).kind == ir::TypeKind::Aggregate;
+                    if (!localAggregateStorage && !statement.operands.empty())
+                        escapeValue(statement.operands.size() - 1, EscapeKind::HeapStore);
+                    break;
+                }
                 case ir::Opcode::SetIndex:
                     if (!statement.operands.empty())
                         escapeValue(statement.operands.size() - 1, EscapeKind::HeapStore);
@@ -681,6 +694,21 @@ void EscapeAnalysis::run(const mir::Module& module, AnalysisResult& result) {
                                 promoteEscape(*valueFacts, destinationFacts->escape);
                                 propagated = propagated || previous != valueFacts->escape;
                             }
+                        }
+                    }
+                    if (statement.sourceOpcode == ir::Opcode::SetMember &&
+                        statement.operands.size() == 2) {
+                        const auto* receiver = function.local(statement.operands.front());
+                        auto* receiverFacts = receiver
+                            ? findFacts(facts, receiver->id) : nullptr;
+                        auto* valueFacts = findFacts(facts, statement.operands.back());
+                        if (receiver && receiver->storageAddress && !receiver->argument &&
+                            resolvedType(module, *receiver).kind == ir::TypeKind::Aggregate &&
+                            receiverFacts && valueFacts &&
+                            receiverFacts->escape != EscapeKind::None) {
+                            const auto previous = valueFacts->escape;
+                            promoteEscape(*valueFacts, receiverFacts->escape);
+                            propagated = propagated || previous != valueFacts->escape;
                         }
                     }
                     if (statement.sourceOpcode == ir::Opcode::Load &&

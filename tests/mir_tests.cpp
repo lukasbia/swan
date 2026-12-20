@@ -798,6 +798,50 @@ int main() {
             }));
     }
 
+    // Values stored in a local aggregate remain local unless the aggregate
+    // itself escapes. Escape propagation must still promote those fields when
+    // the containing aggregate is returned.
+    mir::Module localAggregateEscapeModule;
+    mir::Function localAggregateEscapeFunction;
+    localAggregateEscapeFunction.name = "local_aggregate_field_lifetime";
+    localAggregateEscapeFunction.returnType = {ir::TypeKind::Void, "void"};
+    localAggregateEscapeFunction.locals = {
+        {1, "record", {ir::TypeKind::Aggregate, "Record"}, false, true, ir::InvalidSymbol},
+        {2, "field", {ir::TypeKind::String, "String"}, false, false, ir::InvalidSymbol}
+    };
+    localAggregateEscapeFunction.nextLocal = 3;
+    mir::BasicBlock localAggregateEscapeBlock;
+    localAggregateEscapeBlock.id = 1;
+    localAggregateEscapeBlock.name = "entry";
+    mir::Statement localFieldWrite;
+    localFieldWrite.kind = mir::StatementKind::Evaluate;
+    localFieldWrite.sourceOpcode = ir::Opcode::SetMember;
+    localFieldWrite.operands = {1, 2};
+    localFieldWrite.operation = "name";
+    localFieldWrite.sourceIndex = 0;
+    localFieldWrite.sideEffect = true;
+    localAggregateEscapeBlock.statements.push_back(localFieldWrite);
+    localAggregateEscapeBlock.terminator.kind = mir::TerminatorKind::Return;
+    localAggregateEscapeFunction.blocks.push_back(localAggregateEscapeBlock);
+    localAggregateEscapeModule.functions.push_back(localAggregateEscapeFunction);
+    cmm::AnalysisResult localAggregateEscapeFacts;
+    cmm::OwnershipAnalysis::run(localAggregateEscapeModule, localAggregateEscapeFacts);
+    cmm::EscapeAnalysis::run(localAggregateEscapeModule, localAggregateEscapeFacts);
+    assert(localAggregateEscapeFacts.functions.front().locals[1].escape ==
+           cmm::EscapeKind::None);
+
+    auto returningAggregateModule = localAggregateEscapeModule;
+    returningAggregateModule.functions.front().returnType =
+        {ir::TypeKind::Aggregate, "Record"};
+    returningAggregateModule.functions.front().blocks.front().terminator.returnValue = 1;
+    cmm::AnalysisResult returningAggregateFacts;
+    cmm::OwnershipAnalysis::run(returningAggregateModule, returningAggregateFacts);
+    cmm::EscapeAnalysis::run(returningAggregateModule, returningAggregateFacts);
+    assert(returningAggregateFacts.functions.front().locals[0].escape ==
+           cmm::EscapeKind::Return);
+    assert(returningAggregateFacts.functions.front().locals[1].escape ==
+           cmm::EscapeKind::Return);
+
     // Repeated writes to the same aggregate member or provably identical
     // indexed place release the previous owned element after retaining the new one.
     mir::Module projectedReplacementModule;
