@@ -11,7 +11,6 @@
 #include <new>
 #include <thread>
 #include <unordered_map>
-#include <unordered_set>
 #include <utility>
 
 namespace {
@@ -20,21 +19,10 @@ struct QuotaLease;
 
 struct QuotaLeaseRegistry {
     std::mutex mutex;
-    std::unordered_set<QuotaLease*> leases;
+    QuotaLease* head{nullptr};
 
-    bool add(QuotaLease* lease) noexcept {
-        try {
-            std::lock_guard<std::mutex> lock(mutex);
-            return leases.insert(lease).second;
-        } catch (...) {
-            return false;
-        }
-    }
-
-    void remove(QuotaLease* lease) noexcept {
-        std::lock_guard<std::mutex> lock(mutex);
-        leases.erase(lease);
-    }
+    bool add(QuotaLease* lease) noexcept;
+    void remove(QuotaLease* lease) noexcept;
 };
 
 struct QuotaRegistryMap {
@@ -79,6 +67,29 @@ struct alignas(std::max_align_t) QuotaLease {
     std::uint64_t bytes{0};
     std::shared_ptr<QuotaLeaseRegistry> registry;
     std::mutex mutex;
+    QuotaLease* previous{nullptr};
+    QuotaLease* next{nullptr};
+};
+
+bool QuotaLeaseRegistry::add(QuotaLease* lease) noexcept {
+    if (!lease) return false;
+    std::lock_guard<std::mutex> lock(mutex);
+    if (lease == head || lease->previous || lease->next) return false;
+    lease->previous = nullptr;
+    lease->next = head;
+    if (head) head->previous = lease;
+    head = lease;
+    return true;
+}
+
+void QuotaLeaseRegistry::remove(QuotaLease* lease) noexcept {
+    if (!lease) return;
+    std::lock_guard<std::mutex> lock(mutex);
+    if (lease->previous) lease->previous->next = lease->next;
+    else if (head == lease) head = lease->next;
+    if (lease->next) lease->next->previous = lease->previous;
+    lease->previous = nullptr;
+    lease->next = nullptr;
 };
 
 struct QuotaRegistryCleanupData {
@@ -103,9 +114,14 @@ void detachQuotaRegistry(void* data) {
     // its raw pointer is visited. Lease release itself only takes its own
     // mutex and updates the still-live context's atomic accounting.
     std::lock_guard<std::mutex> lock(registry->mutex);
-    for (QuotaLease* lease : registry->leases)
-        if (lease) lease->release();
-    registry->leases.clear();
+    for (QuotaLease* lease = registry->head; lease;) {
+        QuotaLease* next = lease->next;
+        lease->previous = nullptr;
+        lease->next = nullptr;
+        lease->release();
+        lease = next;
+    }
+    registry->head = nullptr;
 }
 
 std::shared_ptr<QuotaLeaseRegistry> quotaRegistryFor(SwanRuntimeContext* context) {
