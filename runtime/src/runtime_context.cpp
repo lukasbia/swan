@@ -29,6 +29,16 @@ constexpr uint64_t RuntimeAllocationMagic = UINT64_C(0x5357414E414C4C4F);
 struct CleanupEntry { SwanRuntimeCleanup callback; void* data; };
 struct CallbackEntry { SwanRuntimeCallback callback; void* data; };
 
+// Keep the large public error-frame payload out of every live context.
+// Frames are only materialized when an error is actually reported.
+struct RuntimeErrorState {
+    int32_t kind{SWAN_RUNTIME_ERROR_NONE};
+    uint32_t line{0};
+    uint32_t column{0};
+    char message[256]{};
+    std::vector<SwanRuntimeFrame> frames;
+};
+
 uint64_t defaultClock(void*) {
     using Clock = std::chrono::steady_clock;
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -158,7 +168,7 @@ struct SwanRuntimeContext {
     std::unordered_set<void*> allocations;
     std::deque<CallbackEntry> callbacks;
     std::unordered_map<std::thread::id, std::vector<SwanRuntimeFrame>> frames;
-    SwanRuntimeError error{};
+    RuntimeErrorState error{};
     SwanRuntimeLogHandler logHandler{nullptr};
     void* logUserData{nullptr};
 
@@ -205,9 +215,14 @@ void setError(SwanRuntimeContext* context, int32_t kind, const char* message,
     if (found != context->frames.end()) {
         const auto& stack = found->second;
         const size_t count = std::min(stack.size(), size_t{32});
-        context->error.frame_count = static_cast<uint32_t>(count);
-        for (size_t i = 0; i < count; ++i)
-            context->error.frames[i] = stack[stack.size() - count + i];
+        try {
+            context->error.frames.assign(stack.end() -
+                static_cast<std::ptrdiff_t>(count), stack.end());
+        } catch (...) {
+            // Error reporting must remain reliable even if allocating the
+            // optional diagnostic backtrace fails.
+            context->error.frames.clear();
+        }
     }
     context->errors.fetch_add(1, std::memory_order_relaxed);
     setGeneratedStateFlag(context, GeneratedFailed, true);
@@ -903,7 +918,15 @@ extern "C" void swan_runtime_set_error(SwanRuntimeContext* context, int32_t kind
 extern "C" int32_t swan_runtime_get_error(SwanRuntimeContext* context, SwanRuntimeError* output) {
     if (!context || !output) return 0;
     std::lock_guard<std::mutex> lock(context->mutex);
-    *output = context->error;
+    *output = {};
+    output->kind = context->error.kind;
+    output->line = context->error.line;
+    output->column = context->error.column;
+    copyText(output->message, context->error.message);
+    const size_t frameCount = std::min(context->error.frames.size(), size_t{32});
+    output->frame_count = static_cast<uint32_t>(frameCount);
+    for (size_t i = 0; i < frameCount; ++i)
+        output->frames[i] = context->error.frames[i];
     return output->kind != SWAN_RUNTIME_ERROR_NONE;
 }
 extern "C" void swan_runtime_clear_error(SwanRuntimeContext* context) {
