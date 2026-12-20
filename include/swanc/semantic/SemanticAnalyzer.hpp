@@ -64,6 +64,7 @@ private:
     std::size_t catchDepth_{0};
     std::string currentReturnType_;
     std::string currentAggregateType_;
+    std::vector<const ast::Expr*> currentContractAssumptions_;
     std::size_t symbolsDeclared_{0};
     bool hasTraitDeclarations_{false};
     SemanticModel model_;

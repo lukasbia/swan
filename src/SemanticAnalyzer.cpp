@@ -217,7 +217,35 @@ const ast::Expr* resolveContractAlias(const ast::Expr& expression,
     return resolveContractAlias(*found->second,bindings,depth+1);
 }
 
-bool proveContract(const ast::Expr& e,const ContractBindings& bindings={}) {
+bool equivalentContractExpr(const ast::Expr& left,const ast::Expr& right,
+    const ContractBindings& bindings,unsigned depth=0) {
+    if(depth>32)return false;
+    if(left.kind==ast::Expr::Kind::Identifier){
+        const auto found=bindings.find(left.value);
+        if(found!=bindings.end()&&found->second)
+            return equivalentContractExpr(*found->second,right,bindings,depth+1);
+    }
+    if(right.kind==ast::Expr::Kind::Identifier){
+        const auto found=bindings.find(right.value);
+        if(found!=bindings.end()&&found->second)
+            return equivalentContractExpr(left,*found->second,bindings,depth+1);
+    }
+    if(left.kind!=right.kind||left.value!=right.value||
+       left.arguments.size()!=right.arguments.size()||
+       static_cast<bool>(left.left)!=static_cast<bool>(right.left)||
+       static_cast<bool>(left.right)!=static_cast<bool>(right.right))return false;
+    if(left.left&&!equivalentContractExpr(*left.left,*right.left,bindings,depth+1))return false;
+    if(left.right&&!equivalentContractExpr(*left.right,*right.right,bindings,depth+1))return false;
+    for(std::size_t i=0;i<left.arguments.size();++i)
+        if(!left.arguments[i]||!right.arguments[i]||
+           !equivalentContractExpr(*left.arguments[i],*right.arguments[i],bindings,depth+1))return false;
+    return true;
+}
+
+bool proveContract(const ast::Expr& e,const ContractBindings& bindings={},
+    const std::vector<const ast::Expr*>& assumptions={}) {
+    for(const auto* assumption:assumptions)
+        if(assumption&&equivalentContractExpr(e,*assumption,bindings))return true;
     if(auto v=evalContract(e,bindings))return *v!=0;
     using K=ast::Expr::Kind;
     if(e.kind==K::Binary&&e.left&&e.right){
@@ -225,8 +253,8 @@ bool proveContract(const ast::Expr& e,const ContractBindings& bindings={}) {
         const auto* left=resolveContractAlias(*e.left,bindings);
         const auto* right=resolveContractAlias(*e.right,bindings);
         if((o=="=="||o=="<="||o==">=")&&sameContractExpr(*left,*right))return true;
-        if(o=="&&"||o=="and")return proveContract(*e.left,bindings)&&proveContract(*e.right,bindings);
-        if(o=="||"||o=="or")return proveContract(*e.left,bindings)||proveContract(*e.right,bindings);
+        if(o=="&&"||o=="and")return proveContract(*e.left,bindings,assumptions)&&proveContract(*e.right,bindings,assumptions);
+        if(o=="||"||o=="or")return proveContract(*e.left,bindings,assumptions)||proveContract(*e.right,bindings,assumptions);
     }
     return false;
 }
@@ -1614,7 +1642,7 @@ void SemanticAnalyzer::analyzeCall(const ast::Expr& expression) {
             if(expression.arguments[i])bindings.emplace(name,expression.arguments[i].get());
         }
         for(const auto& requirement:declaration->requiresConditions)
-            if(requirement&&!proveContract(*requirement,bindings))
+            if(requirement&&!proveContract(*requirement,bindings,currentContractAssumptions_))
                 report("Cannot prove callee precondition at this call; only constant integer/boolean expressions and structural identities are currently supported (--unproved bypasses proof enforcement)",expression.location);
     }
 
@@ -1787,6 +1815,8 @@ void SemanticAnalyzer::analyzeLambda(const ast::Expr& expression) {
 }
 
 void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
+    const auto enclosingContractAssumptions = currentContractAssumptions_;
+    currentContractAssumptions_.clear();
     const auto enclosingLoopDepth = loopDepth_;
     const auto enclosingReturnType = currentReturnType_;
     const auto enclosingAsyncDepth = asyncDepth_;
@@ -1886,6 +1916,9 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
         }
         leaveScope();
     }
+    if (!options_.unprovedContracts)
+        for (const auto& requirement : statement.requiresConditions)
+            if (requirement) currentContractAssumptions_.push_back(requirement.get());
     analyzeStatements(statement.body);
     if (!options_.unprovedContracts && !statement.ensuresConditions.empty()) {
         bool sawReturn=false;
@@ -1914,6 +1947,7 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
                statement.annotation, statement.location);
     }
     leaveScope();
+    currentContractAssumptions_ = enclosingContractAssumptions;
     --functionDepth_;
     loopDepth_ = enclosingLoopDepth;
     currentReturnType_ = enclosingReturnType;
