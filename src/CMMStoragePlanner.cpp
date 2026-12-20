@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <iterator>
 #include <unordered_set>
 #include <unordered_map>
 
@@ -177,9 +178,10 @@ void StackPlanner::run(const mir::Module& module, Plan& plan) {
                             break;
                         }
                     }
-                } else if (!item.liveBlocks.empty()) {
+                } else if (!item.liveBlocks.empty() && !slot.liveBlocks.empty()) {
                     // Fallback for drop-bearing values and functions without
                     // usable instruction-level CFG/liveness information.
+                    // Empty block facts are unknown, never proof of disjointness.
                     canShare = true;
                     for (const auto block : item.liveBlocks) {
                         if (slot.liveBlocks.count(block)) {
