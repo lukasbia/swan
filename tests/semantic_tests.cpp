@@ -1017,6 +1017,15 @@ int main() {
         "    bounded(9, 4)\n",
         true);
     assert(bypassedCall.ok());
+    auto callerAssumption = analyze(
+        "fn positive(value int) -> int\n"
+        "    requires value > 0\n"
+        "    ensures result == value\n"
+        "    return value\n"
+        "fn caller(value int) -> void\n"
+        "    requires value > 0\n"
+        "    positive(value)\n");
+    assert(callerAssumption.ok());
     auto invalidContractType = analyze(
         "fn bounded(a u64) -> u64\n"
         "    requires a\n"
