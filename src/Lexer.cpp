@@ -200,6 +200,7 @@ TokenKind keywordKind(std::string_view text) noexcept {
     case 3688814324u: return text == "union" ? TokenKind::KwReserved : TokenKind::Identifier;
     case 797823401u: return text == "upto" ? TokenKind::KwUpto : TokenKind::Identifier;
     case 2317739966u: return text == "var" ? TokenKind::KwVar : TokenKind::Identifier;
+    case 1219850847u: return text == "void" ? TokenKind::KwReserved : TokenKind::Identifier;
     case 231090382u: return text == "while" ? TokenKind::KwWhile : TokenKind::Identifier;
     default: return TokenKind::Identifier;
     }
