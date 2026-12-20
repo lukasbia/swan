@@ -809,6 +809,8 @@ int main() {
         {1, "record", {ir::TypeKind::Aggregate, "Record"}, false, true, ir::InvalidSymbol},
         {2, "field", {ir::TypeKind::String, "String"}, false, false, ir::InvalidSymbol}
     };
+    // Mark the receiver as address-backed; storageAddress is a distinct MIR flag.
+    localAggregateEscapeFunction.locals.front().storageAddress = true;
     localAggregateEscapeFunction.nextLocal = 3;
     mir::BasicBlock localAggregateEscapeBlock;
     localAggregateEscapeBlock.id = 1;
