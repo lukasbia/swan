@@ -909,8 +909,17 @@ extern "C" void swan_runtime_leave_frame(SwanRuntimeContext* context) {
     std::lock_guard<std::mutex> lock(context->mutex);
     auto found = context->frames.find(std::this_thread::get_id());
     if (found == context->frames.end() || found->second.empty()) return;
-    found->second.pop_back();
-    if (found->second.empty()) context->frames.erase(found);
+    auto& stack = found->second;
+    stack.pop_back();
+    if (stack.empty()) {
+        context->frames.erase(found);
+    } else if (stack.capacity() > 64 &&
+               stack.size() <= stack.capacity() / 4) {
+        // Recursive spikes can grow this vector dramatically. Release excess
+        // capacity during unwind instead of retaining the high-water mark
+        // until the outermost generated frame returns.
+        try { stack.shrink_to_fit(); } catch (...) { /* Best-effort reclaim. */ }
+    }
 }
 
 extern "C" void swan_runtime_set_error(SwanRuntimeContext* context, int32_t kind,
@@ -1001,6 +1010,20 @@ extern "C" void swan_runtime_free(SwanRuntimeContext* context, void* allocation)
             if (valid) {
                 bytes = header->size;
                 context->allocations.erase(found);
+                const size_t buckets = context->allocations.bucket_count();
+                if (buckets > 64 &&
+                    context->allocations.size() < buckets / 8) {
+                    // unordered_set::erase does not release its bucket array.
+                    // Reclaim oversized high-water capacity as live allocations
+                    // fall, while retaining a small table for normal reuse.
+                    try {
+                        context->allocations.rehash(std::max<size_t>(
+                            16, context->allocations.size() * 2));
+                    } catch (...) {
+                        // A failed shrink must not turn a successful free into
+                        // a runtime failure.
+                    }
+                }
             }
         }
     }
