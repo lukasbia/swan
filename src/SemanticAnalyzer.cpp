@@ -1826,14 +1826,28 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
                 report("'requires' condition must have type bool", condition->location);
         }
     }
-    for (const auto& condition : statement.ensuresConditions) {
-        if (condition) {
-            analyzeExpression(*condition);
-            const auto type = inferExpressionType(*condition);
-            if (!type.empty() && canonicalType(type) != "bool" &&
-                canonicalType(type) != "Bool")
-                report("'ensures' condition must have type bool", condition->location);
+    if (!statement.ensuresConditions.empty()) {
+        // 'result' is a contract-only binding, visible to ensures clauses but
+        // not to the function body or callers.
+        enterScope();
+        if (!statement.annotation.empty() &&
+            canonicalType(statement.annotation) != "void") {
+            if (declare("result", "variable", statement.location)) {
+                auto& resultSymbol = scopes_[currentScope_].symbols.at("result");
+                resultSymbol.declaredType = statement.annotation;
+                model_.symbols[resultSymbol.id].declaredType = statement.annotation;
+            }
         }
+        for (const auto& condition : statement.ensuresConditions) {
+            if (condition) {
+                analyzeExpression(*condition);
+                const auto type = inferExpressionType(*condition);
+                if (!type.empty() && canonicalType(type) != "bool" &&
+                    canonicalType(type) != "Bool")
+                    report("'ensures' condition must have type bool", condition->location);
+            }
+        }
+        leaveScope();
     }
     analyzeStatements(statement.body);
     if (!options_.unprovedContracts && !statement.ensuresConditions.empty()) {
