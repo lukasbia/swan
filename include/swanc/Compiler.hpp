@@ -56,8 +56,8 @@ struct CompilerDiagnostic {
 struct CompilerOptions {
     ir::OptimizationLevel optimizationLevel{ir::OptimizationLevel::Basic};
     bool verifyIR{true};
-    bool unprovedContracts{false};
     std::vector<std::string> moduleSearchPaths;
+    bool unprovedContracts{false};
 };
 
 struct CompilationStatistics {
