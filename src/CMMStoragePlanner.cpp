@@ -82,7 +82,7 @@ void StackPlanner::run(const mir::Module& module, Plan& plan) {
     // it prevents two sequential temporaries in the same block from sharing
     // storage. Drop-bearing values retain the block-based rule below because
     // their cleanup lifetime can extend beyond their final ordinary use.
-    std::vector<std::unordered_set<mir::LocalId>> interference(module.functions.size());
+    std::vector<std::vector<std::unordered_set<mir::LocalId>>> interference(module.functions.size());
     std::vector<bool> hasInstructionLiveness(module.functions.size(), false);
     for (std::size_t f = 0; f < module.functions.size(); ++f) {
         const auto& function = module.functions[f];
