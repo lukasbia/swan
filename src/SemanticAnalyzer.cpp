@@ -421,7 +421,7 @@ void SemanticAnalyzer::predeclare(const ast::Stmt& statement) {
             }
             symbol.returnType = statement.annotation;
             symbol.declaration = &statement;
-            model_.symbols[symbol.id].declaration = &statement;
+            model_.symbols[symbol.id].functionDeclaration = &statement;
             for (const auto& parameter : statement.genericParameters) {
                 symbol.genericParameters.push_back(parameter.name);
                 model_.symbols[symbol.id].genericParameterDetails.push_back(
@@ -1567,7 +1567,7 @@ void SemanticAnalyzer::analyzeCall(const ast::Expr& expression) {
             ? "Task<" + (callable->returnType.empty() ? std::string("void") : callable->returnType) + ">"
             : callable->returnType;
     }
-    if (!options_.unprovedContracts && callable->declaration) {
+    if (!options_.unprovedContracts && callable->functionDeclaration) {
         const auto* declaration=callable->declaration;
         ContractBindings bindings;
         const auto supplied=std::min(declaration->parameters.size(),expression.arguments.size());

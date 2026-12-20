@@ -673,13 +673,10 @@ int main() {
             "    return b\n");
         assert(parsed.ok());
         const auto& function = parsed.program.statements[0];
-        assert(function->body.size() == 2);
-        assert(function->body[0]->kind == swanc::ast::Stmt::Kind::If);
-        assert(function->body[1]->kind == swanc::ast::Stmt::Kind::Block);
-        assert(function->body[1]->body.size() == 3);
-        assert(function->body[1]->body[0]->kind == swanc::ast::Stmt::Kind::Variable);
-        assert(function->body[1]->body[1]->kind == swanc::ast::Stmt::Kind::If);
-        assert(function->body[1]->body[2]->kind == swanc::ast::Stmt::Kind::Return);
+        assert(function->requiresConditions.size() == 1);
+        assert(function->ensuresConditions.size() == 1);
+        assert(function->body.size() == 1);
+        assert(function->body[0]->kind == swanc::ast::Stmt::Kind::Return);
     }
 
     {
