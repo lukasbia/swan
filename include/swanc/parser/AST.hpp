@@ -236,6 +236,9 @@ struct Stmt {
     std::vector<std::string> parameters;
     // Aligned with parameters; null entries mean no default was declared.
     std::vector<std::unique_ptr<Expr>> parameterDefaults;
+    // Contract clauses are retained as semantic proof obligations. They are never lowered to runtime checks.
+    std::vector<std::unique_ptr<Expr>> requiresConditions;
+    std::vector<std::unique_ptr<Expr>> ensuresConditions;
 };
 
 struct Program {

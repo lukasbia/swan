@@ -1752,6 +1752,26 @@ void SemanticAnalyzer::analyzeFunction(const ast::Stmt& statement) {
             }
         }
     }
+    // Analyze contract expressions in the function's parameter scope. The
+    // clauses remain compile-time proof obligations and generate no runtime code.
+    for (const auto& condition : statement.requiresConditions) {
+        if (condition) {
+            analyzeExpression(*condition);
+            const auto type = inferExpressionType(*condition);
+            if (!type.empty() && canonicalType(type) != "bool" &&
+                canonicalType(type) != "Bool")
+                report("'requires' condition must have type bool", condition->location);
+        }
+    }
+    for (const auto& condition : statement.ensuresConditions) {
+        if (condition) {
+            analyzeExpression(*condition);
+            const auto type = inferExpressionType(*condition);
+            if (!type.empty() && canonicalType(type) != "bool" &&
+                canonicalType(type) != "Bool")
+                report("'ensures' condition must have type bool", condition->location);
+        }
+    }
     analyzeStatements(statement.body);
     if (!statement.isExtern && !statement.annotation.empty() &&
         canonicalType(statement.annotation) != "void" &&
