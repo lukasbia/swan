@@ -1568,7 +1568,7 @@ void SemanticAnalyzer::analyzeCall(const ast::Expr& expression) {
             : callable->returnType;
     }
     if (!options_.unprovedContracts && callable->functionDeclaration) {
-        const auto* declaration=callable->declaration;
+        const auto* declaration=callable->functionDeclaration;
         ContractBindings bindings;
         const auto supplied=std::min(declaration->parameters.size(),expression.arguments.size());
         for(std::size_t i=0;i<supplied;++i){
