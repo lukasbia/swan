@@ -1108,5 +1108,21 @@ int main() {
         assert(sawLoopExitPrint);
     }
 
+    {
+        const std::string unprovableContract =
+            "fn positive(value int) -> int\n"
+            "    requires value > 0\n"
+            "    ensures result == value\n"
+            "    return value\n"
+            "fn main() -> void\n"
+            "    var input int = 0\n"
+            "    positive(input)\n";
+        assert(!compiler.compile(unprovableContract, "unproved-contract.swan").ok());
+        swanc::CompilerOptions unprovedOptions;
+        unprovedOptions.unprovedContracts = true;
+        swanc::Compiler unprovedCompiler(unprovedOptions);
+        assert(unprovedCompiler.compile(unprovableContract, "unproved-contract.swan").ok());
+    }
+
     return 0;
 }
