@@ -182,12 +182,23 @@ std::optional<std::int64_t> evalContract(const ast::Expr& e,
     return std::nullopt;
 }
 
+const ast::Expr* resolveContractAlias(const ast::Expr& expression,
+    const ContractBindings& bindings, unsigned depth=0) {
+    if (depth > 32 || expression.kind != ast::Expr::Kind::Identifier)
+        return &expression;
+    const auto found=bindings.find(expression.value);
+    if(found==bindings.end()||!found->second)return &expression;
+    return resolveContractAlias(*found->second,bindings,depth+1);
+}
+
 bool proveContract(const ast::Expr& e,const ContractBindings& bindings={}) {
     if(auto v=evalContract(e,bindings))return *v!=0;
     using K=ast::Expr::Kind;
     if(e.kind==K::Binary&&e.left&&e.right){
         const auto&o=e.value;
-        if((o=="=="||o=="<="||o==">=")&&sameContractExpr(*e.left,*e.right))return true;
+        const auto* left=resolveContractAlias(*e.left,bindings);
+        const auto* right=resolveContractAlias(*e.right,bindings);
+        if((o=="=="||o=="<="||o==">=")&&sameContractExpr(*left,*right))return true;
         if(o=="&&"||o=="and")return proveContract(*e.left,bindings)&&proveContract(*e.right,bindings);
         if(o=="||"||o=="or")return proveContract(*e.left,bindings)||proveContract(*e.right,bindings);
     }
