@@ -226,8 +226,10 @@ extern "C" void* __swan_allocate(std::uint64_t requestedSize, void (*destroy)(vo
         }
         taskEntered = true;
     }
+    const std::size_t metadataBytes = sizeof(ObjectHeader) +
+        (context ? sizeof(QuotaLease) : 0);
     if (requestedSize > std::numeric_limits<std::size_t>::max() ||
-        requestedSize > std::numeric_limits<std::size_t>::max() - sizeof(ObjectHeader)) {
+        requestedSize > std::numeric_limits<std::size_t>::max() - metadataBytes) {
         if (taskEntered) {
             reportAllocationFailure(context, "Managed allocation size overflow",
                                     SWAN_RUNTIME_ERROR_MEMORY_LIMIT);
