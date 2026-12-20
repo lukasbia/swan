@@ -978,6 +978,11 @@ int main() {
         "    ensures result == b\n"
         "    return b\n");
     assert(contracts.ok());
+    auto unprovedEnsure = analyze(
+        "fn wrong(value int) -> int\n"
+        "    ensures result == value\n"
+        "    return value + 1\n");
+    assert(!unprovedEnsure.ok());
     auto provenCall = analyze(
         "fn bounded(a u64, b u64) -> u64\n"
         "    requires a <= b\n"
