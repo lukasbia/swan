@@ -991,6 +991,15 @@ int main() {
         "fn main() -> void\n"
         "    bounded(4, 9)\n");
     assert(provenCall.ok());
+    auto assumptionProvesCall = analyze(
+        "fn bounded(a u64, b u64) -> u64\n"
+        "    requires a <= b\n"
+        "    ensures result == b\n"
+        "    return b\n"
+        "fn caller(x u64, y u64) -> u64\n"
+        "    requires x <= y\n"
+        "    return bounded(x, y)\n");
+    assert(assumptionProvesCall.ok());
     auto unprovedCall = analyze(
         "fn bounded(a u64, b u64) -> u64\n"
         "    requires a <= b\n"
