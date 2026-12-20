@@ -180,15 +180,28 @@ std::optional<std::int64_t> evalContract(const ast::Expr& e,
     if(e.kind!=K::Binary||!e.left||!e.right)return std::nullopt;
     auto a=evalContract(*e.left,bindings,depth+1),b=evalContract(*e.right,bindings,depth+1);if(!a||!b)return std::nullopt;
     const auto&o=e.value;
-    const auto checked=[](__int128 value)->std::optional<std::int64_t>{
-        if(value<std::numeric_limits<std::int64_t>::min()||value>std::numeric_limits<std::int64_t>::max())return std::nullopt;
-        return static_cast<std::int64_t>(value);
-    };
-    if(o=="+")return checked(static_cast<__int128>(*a)+*b);
-    if(o=="-")return checked(static_cast<__int128>(*a)-*b);
-    if(o=="*")return checked(static_cast<__int128>(*a)* *b);
-    if(o=="/"&&*b){if(*a==std::numeric_limits<std::int64_t>::min()&&*b==-1)return std::nullopt;return *a / *b;}
-    if(o=="%"&&*b){if(*a==std::numeric_limits<std::int64_t>::min()&&*b==-1)return std::nullopt;return *a % *b;}
+    const auto min=std::numeric_limits<std::int64_t>::min();
+    const auto max=std::numeric_limits<std::int64_t>::max();
+    if(o=="+"){
+        if((*b>0&&*a>max-*b)||(*b<0&&*a<min-*b))return std::nullopt;
+        return *a+*b;
+    }
+    if(o=="-"){
+        if((*b<0&&*a>max+*b)||(*b>0&&*a<min+*b))return std::nullopt;
+        return *a-*b;
+    }
+    if(o=="*"){
+        if(*a==0||*b==0)return 0;
+        if((*a==-1&&*b==min)||(*b==-1&&*a==min))return std::nullopt;
+        if(*a>0){
+            if((*b>0&&*a>max / *b)||(*b<0&&*b<min / *a))return std::nullopt;
+        }else{
+            if((*b>0&&*a<min / *b)||(*b<0&&*a<max / *b))return std::nullopt;
+        }
+        return *a * *b;
+    }
+    if(o=="/"&&*b&& !(*a==min&&*b==-1))return *a / *b;
+    if(o=="%"&&*b&& !(*a==min&&*b==-1))return *a % *b;
     if(o=="==")return *a==*b;if(o=="!=")return *a!=*b;if(o=="<")return *a<*b;
     if(o=="<=")return *a<=*b;if(o==">")return *a>*b;if(o==">=")return *a>=*b;
     if(o=="&&"||o=="and")return (*a!=0)&&(*b!=0);if(o=="||"||o=="or")return (*a!=0)||(*b!=0);
