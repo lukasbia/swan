@@ -326,9 +326,10 @@ fn bounded(value int, upper int) -> int
     return upper
 ```
 
-A failed contract calls the runtime `abort` builtin with a contract-violation
-message. Put all `requires` clauses before all `ensures` clauses. Contracts
-belong at the start of the function body, before ordinary statements.
+Contracts are compile-time proof obligations; no contract checks or failure
+branches are emitted into the runtime program. Put all `requires` clauses
+before all `ensures` clauses. Contracts belong at the start of the function
+body, before ordinary statements.
 
 ### Operators
 

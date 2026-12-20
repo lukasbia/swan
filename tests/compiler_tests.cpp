@@ -1059,7 +1059,8 @@ int main() {
                swanc::cmm::source::StorageClass::Heap);
     }
 
-    // Contracts must survive the full compiler pipeline, and a while-then
+    // Contracts remain compile-time metadata with no generated runtime checks;
+    // a while-then
     // block must be lowered onto the loop's normal exit edge.
     {
         const auto contractCompilation = compiler.compile(
@@ -1103,7 +1104,7 @@ int main() {
                 }
             }
         }
-        assert(sawContractAbort);
+        assert(!sawContractAbort);
         assert(sawLoopExitPrint);
     }
 
