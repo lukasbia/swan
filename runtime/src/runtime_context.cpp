@@ -38,6 +38,8 @@ struct RuntimeErrorState {
     char message[256]{};
     std::vector<SwanRuntimeFrame> frames;
 };
+static_assert(sizeof(RuntimeErrorState) < sizeof(SwanRuntimeError) / 2,
+              "Runtime error frames must not inflate every context allocation");
 
 uint64_t defaultClock(void*) {
     using Clock = std::chrono::steady_clock;

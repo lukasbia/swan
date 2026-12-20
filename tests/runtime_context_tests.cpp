@@ -582,6 +582,13 @@ int main() {
     swan_runtime_leave_frame(context);
     swan_runtime_task_leave(context);
     swan_runtime_clear_error(context);
+    // Clearing an error releases its lazily allocated backtrace. A later
+    // error without active frames must not expose stale frame data.
+    swan_runtime_set_error(context, SWAN_RUNTIME_ERROR_HOST,
+                           "error without a backtrace", 0, 0);
+    assert(swan_runtime_get_error(context, &error));
+    assert(error.frame_count == 0);
+    swan_runtime_clear_error(context);
 
     assert(swan_runtime_has_capability(context, SWAN_CAPABILITY_UI));
     assert(!swan_runtime_require_capability(context, SWAN_CAPABILITY_NETWORK));
