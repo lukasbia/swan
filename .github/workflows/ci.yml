@@ -16,35 +16,15 @@ jobs:
         with:
           version: '20.1.8'
           cached: true
-      - name: Configure LLVM package path
+      - name: Set LLVM CMake package path
         shell: pwsh
         run: |
+          $llvmDir = $env:LLVM_PATH
           $llvmConfig = Get-Command llvm-config, llvm-config-20 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $llvmConfig) {
-            throw "LLVM 20 installation did not provide llvm-config."
-          }
-          $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
+          if ($llvmConfig) { $llvmDir = (& $llvmConfig.Source --cmakedir).Trim() }
+          if (-not $llvmDir) { $llvmDir = Join-Path $env:ProgramFiles "LLVM\lib\cmake\llvm" }
           if (-not (Test-Path (Join-Path $llvmDir "LLVMConfig.cmake"))) {
-            throw "LLVMConfig.cmake was not found at $llvmDir."
-          }
-          "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Install LLVM 20 toolchain
-        uses: jurplel/install-llvm-action@v1
-        with:
-          version: '20.1.8'
-          cached: true
-      - name: Configure LLVM package path
-        shell: pwsh
-        run: |
-          $llvmDir = $env:LLVM_DIR
-          $llvmConfig = Get-Command llvm-config, llvm-config-20 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($llvmConfig) {
-            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
-          } elseif ($env:LLVM_PATH) {
-            $llvmDir = Join-Path $env:LLVM_PATH "lib\\cmake\\llvm"
-          }
-          if (-not $llvmDir -or -not (Test-Path (Join-Path $llvmDir "LLVMConfig.cmake"))) {
-            throw "LLVM 20 CMake package was not found. Checked llvm-config and LLVM_PATH."
+            throw "LLVMConfig.cmake was not found under the installed LLVM 20 toolchain: $llvmDir"
           }
           "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Install Ninja build tool
@@ -53,54 +33,8 @@ jobs:
           python -m pip install --user ninja
           $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts', 'nt_user'))"
           $ninja = Join-Path $pythonScripts "ninja.exe"
-          if (-not (Test-Path $ninja)) {
-            throw "Ninja installation did not produce $ninja."
-          }
+          if (-not (Test-Path $ninja)) { throw "Ninja installation did not produce $ninja." }
           $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-        shell: pwsh
-        run: |
-          $required = @("cmake", "clang", "clang++", "python")
-          foreach ($tool in $required) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              throw "Required tool '$tool' is not on PATH for the self-hosted runner."
-            }
-          }
-          $llvmConfig = Get-Command llvm-config, llvm-config-21, llvm-config-20, llvm-config-19 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($llvmConfig) {
-            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
-            "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          } elseif (-not $env:LLVM_DIR) {
-            $clangCommand = Get-Command clang
-            $llvmRoot = Split-Path (Split-Path $clangCommand.Source -Parent) -Parent
-            $candidate = Join-Path $llvmRoot "lib\cmake\llvm"
-            if (Test-Path (Join-Path $candidate "LLVMConfig.cmake")) {
-              "LLVM_DIR=$candidate" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-            } else {
-              throw "LLVMConfig.cmake was not found beside the configured Clang installation. Set LLVM_DIR to the LLVM CMake package directory."
-            }
-          }
-        shell: pwsh
-        run: |
-          $required = @("cmake", "clang", "clang++", "python")
-          foreach ($tool in $required) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              throw "Required tool '$tool' is not on PATH for the self-hosted runner."
-            }
-          }
-          $llvmConfig = Get-Command llvm-config, llvm-config-21, llvm-config-20, llvm-config-19 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($llvmConfig) {
-            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
-            "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          } elseif (-not $env:LLVM_DIR) {
-            $clangCommand = Get-Command clang
-            $llvmRoot = Split-Path (Split-Path $clangCommand.Source -Parent) -Parent
-            $candidate = Join-Path $llvmRoot "lib\cmake\llvm"
-            if (Test-Path (Join-Path $candidate "LLVMConfig.cmake")) {
-              "LLVM_DIR=$candidate" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-            } else {
-              throw "LLVMConfig.cmake was not found beside the configured Clang installation. Set LLVM_DIR to the LLVM CMake package directory."
-            }
-          }
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
@@ -123,35 +57,15 @@ jobs:
         with:
           version: '20.1.8'
           cached: true
-      - name: Configure LLVM package path
+      - name: Set LLVM CMake package path
         shell: pwsh
         run: |
+          $llvmDir = $env:LLVM_PATH
           $llvmConfig = Get-Command llvm-config, llvm-config-20 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $llvmConfig) {
-            throw "LLVM 20 installation did not provide llvm-config."
-          }
-          $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
+          if ($llvmConfig) { $llvmDir = (& $llvmConfig.Source --cmakedir).Trim() }
+          if (-not $llvmDir) { $llvmDir = Join-Path $env:ProgramFiles "LLVM\lib\cmake\llvm" }
           if (-not (Test-Path (Join-Path $llvmDir "LLVMConfig.cmake"))) {
-            throw "LLVMConfig.cmake was not found at $llvmDir."
-          }
-          "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Install LLVM 20 toolchain
-        uses: jurplel/install-llvm-action@v1
-        with:
-          version: '20.1.8'
-          cached: true
-      - name: Configure LLVM package path
-        shell: pwsh
-        run: |
-          $llvmDir = $env:LLVM_DIR
-          $llvmConfig = Get-Command llvm-config, llvm-config-20 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($llvmConfig) {
-            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
-          } elseif ($env:LLVM_PATH) {
-            $llvmDir = Join-Path $env:LLVM_PATH "lib\\cmake\\llvm"
-          }
-          if (-not $llvmDir -or -not (Test-Path (Join-Path $llvmDir "LLVMConfig.cmake"))) {
-            throw "LLVM 20 CMake package was not found. Checked llvm-config and LLVM_PATH."
+            throw "LLVMConfig.cmake was not found under the installed LLVM 20 toolchain: $llvmDir"
           }
           "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Install Ninja build tool
@@ -160,9 +74,7 @@ jobs:
           python -m pip install --user ninja
           $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts', 'nt_user'))"
           $ninja = Join-Path $pythonScripts "ninja.exe"
-          if (-not (Test-Path $ninja)) {
-            throw "Ninja installation did not produce $ninja."
-          }
+          if (-not (Test-Path $ninja)) { throw "Ninja installation did not produce $ninja." }
           $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Configure
         run: >-
@@ -198,35 +110,15 @@ jobs:
         with:
           version: '20.1.8'
           cached: true
-      - name: Configure LLVM package path
+      - name: Set LLVM CMake package path
         shell: pwsh
         run: |
+          $llvmDir = $env:LLVM_PATH
           $llvmConfig = Get-Command llvm-config, llvm-config-20 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $llvmConfig) {
-            throw "LLVM 20 installation did not provide llvm-config."
-          }
-          $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
+          if ($llvmConfig) { $llvmDir = (& $llvmConfig.Source --cmakedir).Trim() }
+          if (-not $llvmDir) { $llvmDir = Join-Path $env:ProgramFiles "LLVM\lib\cmake\llvm" }
           if (-not (Test-Path (Join-Path $llvmDir "LLVMConfig.cmake"))) {
-            throw "LLVMConfig.cmake was not found at $llvmDir."
-          }
-          "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Install LLVM 20 toolchain
-        uses: jurplel/install-llvm-action@v1
-        with:
-          version: '20.1.8'
-          cached: true
-      - name: Configure LLVM package path
-        shell: pwsh
-        run: |
-          $llvmDir = $env:LLVM_DIR
-          $llvmConfig = Get-Command llvm-config, llvm-config-20 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($llvmConfig) {
-            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
-          } elseif ($env:LLVM_PATH) {
-            $llvmDir = Join-Path $env:LLVM_PATH "lib\\cmake\\llvm"
-          }
-          if (-not $llvmDir -or -not (Test-Path (Join-Path $llvmDir "LLVMConfig.cmake"))) {
-            throw "LLVM 20 CMake package was not found. Checked llvm-config and LLVM_PATH."
+            throw "LLVMConfig.cmake was not found under the installed LLVM 20 toolchain: $llvmDir"
           }
           "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Install Ninja build tool
@@ -235,32 +127,8 @@ jobs:
           python -m pip install --user ninja
           $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts', 'nt_user'))"
           $ninja = Join-Path $pythonScripts "ninja.exe"
-          if (-not (Test-Path $ninja)) {
-            throw "Ninja installation did not produce $ninja."
-          }
+          if (-not (Test-Path $ninja)) { throw "Ninja installation did not produce $ninja." }
           $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-        shell: pwsh
-        run: |
-          $required = @("cmake", "clang", "clang++", "python")
-          foreach ($tool in $required) {
-            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              throw "Required tool '$tool' is not on PATH for the self-hosted runner."
-            }
-          }
-          $llvmConfig = Get-Command llvm-config, llvm-config-21, llvm-config-20, llvm-config-19 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($llvmConfig) {
-            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
-            "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          } elseif (-not $env:LLVM_DIR) {
-            $clangCommand = Get-Command clang
-            $llvmRoot = Split-Path (Split-Path $clangCommand.Source -Parent) -Parent
-            $candidate = Join-Path $llvmRoot "lib\cmake\llvm"
-            if (Test-Path (Join-Path $candidate "LLVMConfig.cmake")) {
-              "LLVM_DIR=$candidate" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-            } else {
-              throw "LLVMConfig.cmake was not found beside the configured Clang installation. Set LLVM_DIR to the LLVM CMake package directory."
-            }
-          }
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
