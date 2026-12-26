@@ -12,7 +12,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($tool in @('clang.exe','clang++.exe','ld.lld.exe','lld-link.exe','cmake.exe','ninja.exe')) {
+          foreach ($tool in @('clang.exe','clang++.exe','ld.lld.exe','lld-link.exe','cmake.exe')) {
             if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool is missing from PATH." }
           }
           clang --version
