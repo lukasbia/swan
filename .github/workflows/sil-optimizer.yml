@@ -4,19 +4,19 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/SIL.cpp"
-      - "include/swanc/sil/**"
-      - "include/swanc/pipeline/Stage.hpp"
-      - "src/PipelineStage.cpp"
+      - "elang/src/SIL.cpp"
+      - "elang/include/swanc/sil/**"
+      - "elang/include/swanc/pipeline/Stage.hpp"
+      - "elang/src/PipelineStage.cpp"
       - "tests/sil_optimizer_tests.cpp"
       - "CMakeLists.txt"
       - ".github/workflows/sil-optimizer.yml"
   pull_request:
     paths:
-      - "src/SIL.cpp"
-      - "include/swanc/sil/**"
-      - "include/swanc/pipeline/Stage.hpp"
-      - "src/PipelineStage.cpp"
+      - "elang/src/SIL.cpp"
+      - "elang/include/swanc/sil/**"
+      - "elang/include/swanc/pipeline/Stage.hpp"
+      - "elang/src/PipelineStage.cpp"
       - "tests/sil_optimizer_tests.cpp"
       - "CMakeLists.txt"
       - ".github/workflows/sil-optimizer.yml"
@@ -28,11 +28,21 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Install Ninja build tool
+        shell: pwsh
+        run: |
+          python -m pip install --user ninja
+          $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+          $ninja = Join-Path $pythonScripts "ninja.exe"
+          if (-not (Test-Path $ninja)) {
+            throw "Ninja installation did not produce $ninja."
+          }
+          $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Verify self-hosted Windows toolchain
         shell: pwsh
         run: |
-          $required = @("cmake", "ninja", "clang", "clang++")
+          $required = @("cmake", "clang", "clang++")
           foreach ($tool in $required) {
             if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
               throw "Required tool '$tool' is not on PATH for the self-hosted runner."
