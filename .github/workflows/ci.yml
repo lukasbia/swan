@@ -19,6 +19,55 @@ jobs:
           clang++ --version
           ld.lld --version
           lld-link --version
+      - name: Locate installed LLVM development files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $roots = @(
+            'C:\Program Files\LLVM',
+            'C:\Program Files (x86)\LLVM',
+            'C:\LLVM',
+            'C:\tools',
+            'C:\ProgramData\chocolatey\lib',
+            'C:\Users\jahnv\AppData\Local\Programs',
+            'C:\vcpkg\installed'
+          ) | Where-Object { Test-Path $_ }
+          $header = $null
+          foreach ($root in $roots) {
+            $match = Get-ChildItem -Path $root -Filter Module.h -File -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match '[\\/]llvm[\\/]IR[\\/]Module\.h      - name: Run complete test suite
+        shell: pwsh
+        run: ./toolchain/test.ps1 -BuildDir build
+      - name: Configure and build runtime sanitizer tests
+        shell: pwsh
+        run: |
+          ./toolchain/build.ps1 -BuildDir build-runtime-sanitized -Configuration Debug -Sanitizers -Targets @('e_runtime_memory_tests','e_runtime_api_tests','e_ui_runtime_tests','e_ui_animation_tests')
+      - name: Run runtime sanitizer tests
+        shell: pwsh
+        run: ./toolchain/test.ps1 -BuildDir build-runtime-sanitized -Filter 'e_(runtime_(memory|api)_tests|ui_(runtime|animation)_tests)'
+ } |
+              Select-Object -First 1
+            if ($match) { $header = $match; break }
+          }
+          if (-not $header) {
+            Write-Host 'LLVM header not found in standard installation roots.'
+            Write-Host 'LLVM-related environment:'
+            Get-ChildItem Env: | Where-Object { $_.Name -match 'LLVM|CLANG|VCPKG' } | Format-Table -AutoSize
+            Write-Host 'LLVM installation contents:'
+            if (Test-Path 'C:\Program Files\LLVM') {
+              Get-ChildItem 'C:\Program Files\LLVM' -Force | Select-Object Name,Mode
+            }
+            throw 'The runner has clang.exe but no LLVM development header llvm/IR/Module.h in the searched SDK locations.'
+          }
+          $include = Split-Path (Split-Path (Split-Path $header.FullName -Parent) -Parent) -Parent
+          Write-Host "Found LLVM headers: $include"
+          "LLVM_INCLUDE_DIR=$include" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $lib = Get-ChildItem -Path (Split-Path $include -Parent) -Filter 'LLVM*.lib' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($lib) {
+            $libDir = Split-Path $lib.FullName -Parent
+            Write-Host "Found LLVM library: $($lib.FullName)"
+            "LLVM_LIBRARY_DIR=$libDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          }
       - name: Build compiler and tests
         shell: pwsh
         run: ./toolchain/build.ps1 -BuildDir build
