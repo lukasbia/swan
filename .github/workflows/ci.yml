@@ -28,9 +28,7 @@ jobs:
       - name: Configure and build runtime sanitizer tests
         shell: pwsh
         run: |
-          ./toolchain/build.ps1 -BuildDir build-runtime-sanitized -Configuration Debug -Sanitizers
-          cmake --build build-runtime-sanitized --target e_runtime_memory_tests e_runtime_api_tests e_ui_runtime_tests e_ui_animation_tests --parallel 2
-          if ($LASTEXITCODE -ne 0) { throw 'Sanitizer test build failed.' }
+          ./toolchain/build.ps1 -BuildDir build-runtime-sanitized -Configuration Debug -Sanitizers -Targets @('e_runtime_memory_tests','e_runtime_api_tests','e_ui_runtime_tests','e_ui_animation_tests')
       - name: Run runtime sanitizer tests
         shell: pwsh
         run: ./toolchain/test.ps1 -BuildDir build-runtime-sanitized -Filter 'e_(runtime_(memory|api)_tests|ui_(runtime|animation)_tests)'

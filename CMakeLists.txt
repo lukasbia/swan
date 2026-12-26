@@ -253,13 +253,13 @@ add_test(NAME elang_rejects_c_emission
         -Source --emit-c
         -ExpectedExit 2
 )
-add_test(NAME elang_version COMMAND elang --version)
+add_test(NAME elang_version COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang> -ArgumentList --version)
 set_tests_properties(elang_version PROPERTIES PASS_REGULAR_EXPRESSION "elang ${ELANG_VERSION}")
-add_test(NAME elang_help COMMAND elang --help)
+add_test(NAME elang_help COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang> -ArgumentList --help)
 set_tests_properties(elang_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: elang")
-add_test(NAME e_lex_version COMMAND elang-lex --version)
+add_test(NAME e_lex_version COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang-lex> -ArgumentList --version)
 set_tests_properties(e_lex_version PROPERTIES PASS_REGULAR_EXPRESSION "elang-lex ${ELANG_VERSION}")
-add_test(NAME e_lex_help COMMAND elang-lex --help)
+add_test(NAME e_lex_help COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang-lex> -ArgumentList --help)
 set_tests_properties(e_lex_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: elang-lex")
 add_test(NAME e_lex_unknown_option
     COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.ps1
