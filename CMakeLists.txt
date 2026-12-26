@@ -220,7 +220,7 @@ add_test(NAME swanc_swanui_import
     COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:swanc>
         -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/swanui_smoke.swan
-        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/swanui_smoke_test
+        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/swanui_smoke_test.exe
         -DSTDLIB=${CMAKE_CURRENT_SOURCE_DIR}/stdlib
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/swanui_smoke_test.cmake
 )
@@ -228,7 +228,7 @@ add_test(NAME swanc_std_sort
     COMMAND ${CMAKE_COMMAND}
         -DPROGRAM=$<TARGET_FILE:swanc>
         -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/std_sort.swan
-        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/std_sort_test
+        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/std_sort_test.exe
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/std_sort_test.cmake
 )
 add_test(NAME swanc_multiple_sources
