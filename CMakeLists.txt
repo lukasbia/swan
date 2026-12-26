@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(e VERSION 1.0.0 LANGUAGES C CXX)
 
-set(ELANG_VERSION "${PROJECT_VERSION}" CACHE STRING "e compiler version")
+set(SWAN_VERSION "${PROJECT_VERSION}" CACHE STRING "e compiler version")
 
 find_program(LLVM_CONFIG_EXECUTABLE NAMES llvm-config llvm-config-21 llvm-config-20 llvm-config-19 llvm-config-18 llvm-config-17 llvm-config-16 llvm-config-15 llvm-config-14)
 if(LLVM_CONFIG_EXECUTABLE)
@@ -23,12 +23,12 @@ endif()
 add_definitions(${LLVM_DEFINITIONS})
 # e release binaries dynamically link LLVM. Users install LLVM separately.
 set(LLVM_LINK_LLVM_DYLIB ON)
-llvm_map_components_to_libnames(ELANG_LLVM_LIBS Core Support Analysis Passes native)
+llvm_map_components_to_libnames(SWAN_LLVM_LIBS Core Support Analysis Passes native)
 
 # The compiler implementation is C++17. Use the host toolchain to build elang;
 # e source compilation will use LLVM APIs directly, not a compiler driver.
 
-message(STATUS "e version: ${ELANG_VERSION}")
+message(STATUS "e version: ${SWAN_VERSION}")
 message(STATUS "e host C compiler: ${CMAKE_C_COMPILER}")
 message(STATUS "e host C++ compiler: ${CMAKE_CXX_COMPILER}")
 
@@ -160,32 +160,32 @@ target_include_directories(elang_compiler PUBLIC
 target_link_libraries(elang_compiler PUBLIC elang_optimizer e_macro_expansion)
 target_compile_options(elang_compiler PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(elang_compiler PRIVATE
-    ELANG_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/stdlib"
-    ELANG_INSTALL_STDLIB_DIR="${CMAKE_INSTALL_FULL_DATADIR}/e/stdlib"
+    SWAN_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/stdlib"
+    SWAN_INSTALL_STDLIB_DIR="${CMAKE_INSTALL_FULL_DATADIR}/e/stdlib"
 )
 
 add_executable(elang-lex elang/tools/elang-lex.cpp)
 target_link_libraries(elang-lex PRIVATE elang_lexer)
-target_compile_definitions(elang-lex PRIVATE ELANG_VERSION="${ELANG_VERSION}")
+target_compile_definitions(elang-lex PRIVATE SWAN_VERSION="${SWAN_VERSION}")
 
 add_executable(elang elang/tools/elang.cpp)
 target_link_libraries(elang PRIVATE elang_compiler)
-target_compile_definitions(elang PRIVATE ELANG_VERSION="${ELANG_VERSION}")
+target_compile_definitions(elang PRIVATE SWAN_VERSION="${SWAN_VERSION}")
 add_dependencies(elang e_runtime e_ui_runtime)
 target_compile_definitions(elang PRIVATE
-    ELANG_RUNTIME_LIBRARY_PATH="$<TARGET_FILE:e_runtime>"
-    ELANG_INSTALL_RUNTIME_LIBRARY_PATH="${CMAKE_INSTALL_FULL_LIBDIR}/${CMAKE_STATIC_LIBRARY_PREFIX}e_runtime${CMAKE_STATIC_LIBRARY_SUFFIX}"
-    ELANG_RUNTIME_LIBRARY_FILENAME="$<TARGET_FILE_NAME:e_runtime>"
-    ELANG_UI_RUNTIME_LIBRARY_PATH="$<TARGET_FILE:e_ui_runtime>"
-    ELANG_UI_RUNTIME_LIBRARY_FILENAME="$<TARGET_FILE_NAME:e_ui_runtime>"
-    ELANG_INSTALL_LIBDIR="${CMAKE_INSTALL_LIBDIR}"
+    SWAN_RUNTIME_LIBRARY_PATH="$<TARGET_FILE:e_runtime>"
+    SWAN_INSTALL_RUNTIME_LIBRARY_PATH="${CMAKE_INSTALL_FULL_LIBDIR}/${CMAKE_STATIC_LIBRARY_PREFIX}e_runtime${CMAKE_STATIC_LIBRARY_SUFFIX}"
+    SWAN_RUNTIME_LIBRARY_FILENAME="$<TARGET_FILE_NAME:e_runtime>"
+    SWAN_UI_RUNTIME_LIBRARY_PATH="$<TARGET_FILE:e_ui_runtime>"
+    SWAN_UI_RUNTIME_LIBRARY_FILENAME="$<TARGET_FILE_NAME:e_ui_runtime>"
+    SWAN_INSTALL_LIBDIR="${CMAKE_INSTALL_LIBDIR}"
 )
 
 add_executable(elang_compiler_tests tests/compiler_tests.cpp)
 target_link_libraries(elang_compiler_tests PRIVATE elang_compiler)
 target_compile_options(elang_compiler_tests PRIVATE -UNDEBUG)
 target_compile_definitions(elang_compiler_tests PRIVATE
-    ELANG_TEST_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/stdlib"
+    SWAN_TEST_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/stdlib"
 )
 add_test(NAME elang_compiler_tests COMMAND elang_compiler_tests)
 
@@ -258,11 +258,11 @@ add_test(NAME elang_rejects_c_emission
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
 )
 add_test(NAME elang_version COMMAND elang --version)
-set_tests_properties(elang_version PROPERTIES PASS_REGULAR_EXPRESSION "elang ${ELANG_VERSION}")
+set_tests_properties(elang_version PROPERTIES PASS_REGULAR_EXPRESSION "elang ${SWAN_VERSION}")
 add_test(NAME elang_help COMMAND elang --help)
 set_tests_properties(elang_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: elang")
 add_test(NAME e_lex_version COMMAND elang-lex --version)
-set_tests_properties(e_lex_version PROPERTIES PASS_REGULAR_EXPRESSION "elang-lex ${ELANG_VERSION}")
+set_tests_properties(e_lex_version PROPERTIES PASS_REGULAR_EXPRESSION "elang-lex ${SWAN_VERSION}")
 add_test(NAME e_lex_help COMMAND elang-lex --help)
 set_tests_properties(e_lex_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: elang-lex")
 add_test(NAME e_lex_unknown_option
@@ -274,10 +274,10 @@ add_test(NAME e_lex_unknown_option
 )
 
 
-option(ELANG_ENABLE_FUZZING "Build the libFuzzer lexer and parser targets" OFF)
-if(ELANG_ENABLE_FUZZING)
+option(SWAN_ENABLE_FUZZING "Build the libFuzzer lexer and parser targets" OFF)
+if(SWAN_ENABLE_FUZZING)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-        message(FATAL_ERROR "ELANG_ENABLE_FUZZING requires Clang with libFuzzer support.")
+        message(FATAL_ERROR "SWAN_ENABLE_FUZZING requires Clang with libFuzzer support.")
     endif()
 
     target_compile_options(elang_lexer PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer)
@@ -363,8 +363,8 @@ target_include_directories(e_compiler_pipeline PUBLIC
 )
 target_include_directories(e_compiler_pipeline SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS})
 target_compile_options(e_compiler_pipeline PRIVATE -Wall -Wextra -Wpedantic)
-target_compile_definitions(e_compiler_pipeline PRIVATE ELANG_HAS_LLVM=1)
-target_link_libraries(e_compiler_pipeline PUBLIC ${ELANG_LLVM_LIBS} e_sil_optimizer elang_ir)
+target_compile_definitions(e_compiler_pipeline PRIVATE SWAN_HAS_LLVM=1)
+target_link_libraries(e_compiler_pipeline PUBLIC ${SWAN_LLVM_LIBS} e_sil_optimizer elang_ir)
 target_link_libraries(elang_compiler PUBLIC e_compiler_pipeline)
 
 add_executable(e_llvm_ir_tests tests/llvm_ir_tests.cpp)
@@ -414,11 +414,11 @@ install(TARGETS e_sil_optimizer e_compiler_pipeline
 )
 
 
-option(ELANG_ENABLE_RUNTIME_SANITIZERS
+option(SWAN_ENABLE_RUNTIME_SANITIZERS
     "Build the e runtime and its tests with AddressSanitizer and UndefinedBehaviorSanitizer"
     OFF
 )
-if(ELANG_ENABLE_RUNTIME_SANITIZERS)
+if(SWAN_ENABLE_RUNTIME_SANITIZERS)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         message(FATAL_ERROR "Runtime sanitizers require Clang or GCC.")
     endif()
