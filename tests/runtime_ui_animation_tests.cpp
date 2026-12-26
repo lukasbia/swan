@@ -48,19 +48,19 @@ int main() {
     assert(!e_ui_animation_destroy(linear));
     assert(!e_ui_animation_running(linear));
 
-    SwanRuntimeContext* deniedUi = e_runtime_create(nullptr);
+    eRuntimeContext* deniedUi = e_runtime_create(nullptr);
     assert(deniedUi);
     e_runtime_set_current(deniedUi);
     assert(e_ui_animation_create(0.0, 1.0, 100.0, SWAN_UI_EASE_LINEAR) == 0);
-    SwanRuntimeError error{};
+    eRuntimeError error{};
     assert(e_runtime_get_error(deniedUi, &error));
     assert(error.kind == SWAN_RUNTIME_ERROR_CAPABILITY);
     e_runtime_set_current(nullptr);
     e_runtime_destroy(deniedUi);
 
-    SwanRuntimeConfig config{};
+    eRuntimeConfig config{};
     config.capabilities = SWAN_CAPABILITY_UI;
-    SwanRuntimeContext* allowedUi = e_runtime_create(&config);
+    eRuntimeContext* allowedUi = e_runtime_create(&config);
     assert(allowedUi);
     e_runtime_set_current(allowedUi);
     const auto permitted = e_ui_animation_create(0.0, 1.0, 100.0, SWAN_UI_EASE_LINEAR);
