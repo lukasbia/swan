@@ -19,25 +19,36 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Install LLVM 20 toolchain
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: '20.1.8'
-          cached: true
-      - name: Set LLVM CMake package path
+      - name: Locate winget LLVM installation
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $roots = [System.Collections.Generic.List[string]]::new()
+          if ($env:LLVM_PATH) { $roots.Add($env:LLVM_PATH) }
+          if ($env:ProgramFiles) { $roots.Add((Join-Path $env:ProgramFiles 'LLVM')) }
+          $clang = Get-Command clang.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($clang) {
+            $clangRoot = Split-Path (Split-Path $clang.Source -Parent) -Parent
+            if ($clangRoot) { $roots.Add($clangRoot) }
+          }
           $llvmDir = $null
-          $llvmConfig = Get-Command llvm-config, llvm-config-20 -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($llvmConfig) { $llvmDir = (& $llvmConfig.Source --cmakedir).Trim() }
-          if (-not $llvmDir -and $env:LLVM_PATH) {
-            $config = Get-ChildItem -Path $env:LLVM_PATH -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($config) { $llvmDir = $config.DirectoryName }
+          foreach ($root in ($roots | Select-Object -Unique)) {
+            if (Test-Path $root) {
+              $candidate = Join-Path $root 'lib\cmake\llvm\LLVMConfig.cmake'
+              if (Test-Path $candidate) { $llvmDir = Split-Path $candidate -Parent; break }
+              $config = Get-ChildItem -Path $root -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($config) { $llvmDir = $config.DirectoryName; break }
+            }
           }
           if (-not $llvmDir) {
-            throw "LLVMConfig.cmake was not found under LLVM_PATH '$env:LLVM_PATH'."
+            $llvmConfig = Get-Command llvm-config.exe, llvm-config -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($llvmConfig) { $llvmDir = (& $llvmConfig.Source --cmakedir).Trim() }
+          }
+          if (-not $llvmDir -or -not (Test-Path (Join-Path $llvmDir 'LLVMConfig.cmake'))) {
+            throw "LLVM CMake development files were not found. Install the LLVM.LLVM winget package with its CMake development files; searched: $($roots -join ', ')."
           }
           "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Using LLVM CMake package at $llvmDir"
       - name: Install Ninja build tool
         shell: pwsh
         run: |
