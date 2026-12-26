@@ -1,4 +1,4 @@
-#include "swanc/ir/IR.hpp"
+#include "elang/ir/IR.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -7,7 +7,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace swanc::ir {
+namespace elang::ir {
 namespace {
 
 Type makeType(TypeKind kind, const std::string& name) {
@@ -2609,4 +2609,4 @@ const char* typeKindName(TypeKind kind) noexcept {
     return "unknown";
 }
 
-} // namespace swanc::ir
+} // namespace elang::ir

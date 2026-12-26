@@ -1,10 +1,10 @@
-#include "swanc/cmm/CMM.hpp"
+#include "elang/cmm/CMM.hpp"
 
 #include <algorithm>
 #include <limits>
 #include <unordered_set>
 
-namespace swanc::cmm {
+namespace elang::cmm {
 namespace {
 
 std::size_t alignOffset(std::size_t value, std::size_t alignment) {
@@ -202,4 +202,4 @@ void ABIStoragePlanner::run(const mir::Module& module, Plan& plan) {
     }
 }
 
-} // namespace swanc::cmm
+} // namespace elang::cmm

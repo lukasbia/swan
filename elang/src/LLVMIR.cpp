@@ -1,5 +1,5 @@
-#include "swanc/llvm/LLVMIR.hpp"
-#include "swanc/pipeline/Stages.hpp"
+#include "elang/llvm/LLVMIR.hpp"
+#include "elang/pipeline/Stages.hpp"
 #include <llvm/ADT/SmallVector.h>
 #include <llvm/IR/Attributes.h>
 #include <llvm/IR/BasicBlock.h>
@@ -25,7 +25,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace swanc::llvm_backend {
+namespace elang::llvm_backend {
 namespace {
 using VM=std::unordered_map<ir::ValueId,llvm::Value*>;
 using BM=std::unordered_map<ir::BlockId,llvm::BasicBlock*>;
@@ -1663,4 +1663,4 @@ pipeline::StageResult Verifier::run(const LLVMModuleResult& result){
  if(llvm::verifyModule(*result.module,&stream)){stream.flush();stage.state=pipeline::StageState::Failed;stage.diagnostics.push_back(message);return stage;}
  stage.state=pipeline::StageState::Implemented;return stage;
 }
-} // namespace swanc::llvm_backend
+} // namespace elang::llvm_backend

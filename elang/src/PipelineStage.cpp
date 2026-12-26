@@ -1,5 +1,5 @@
-#include "swanc/pipeline/Stage.hpp"
-namespace swanc::pipeline {
+#include "elang/pipeline/Stage.hpp"
+namespace elang::pipeline {
 StageResult scaffolded(const char* stage) {
     StageResult result;
     result.state = StageState::Scaffolded;

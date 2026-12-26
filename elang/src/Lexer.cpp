@@ -1,4 +1,4 @@
-#include "swanc/Lexer.hpp"
+#include "elang/Lexer.hpp"
 #include <cstdint>
 #include <algorithm>
 #include <string_view>
@@ -6,7 +6,7 @@
 #include <string>
 #include <utility>
 
-namespace swanc {
+namespace elang {
 namespace {
 std::uint64_t fingerprintSource(const std::string& source) noexcept {
     // FNV-1a: checkpoints are tied to source contents, not merely source length.
@@ -1156,4 +1156,4 @@ std::string_view tokenKindName(TokenKind kind) noexcept {
     return "Unknown";
 }
 
-} // namespace swanc
+} // namespace elang

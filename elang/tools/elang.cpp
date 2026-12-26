@@ -1,6 +1,6 @@
-#include "swanc/Compiler.hpp"
-#include "swanc/llvm/LLVMIR.hpp"
-#include "swanc/pipeline/Stages.hpp"
+#include "elang/Compiler.hpp"
+#include "elang/llvm/LLVMIR.hpp"
+#include "elang/pipeline/Stages.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -49,7 +49,7 @@ struct Options {
 };
 
 void printUsage(std::ostream& output) {
-    output << "Usage: swanc [options] <source.swan>\n"
+    output << "Usage: elang [options] <source.e>\n"
               "Options:\n"
               "  -h, --help             Show this help\n"
               "  --version              Show compiler version\n"
@@ -60,7 +60,7 @@ void printUsage(std::ostream& output) {
               "  --target <triple>      Select LLVM target triple\n"
               "  --cpu <name>           Select target CPU\n"
               "  -I <directory>         Add a module search directory\n"
-              "With no output option, swanc validates the compiler pipeline only.\n";
+              "With no output option, elang validates the compiler pipeline only.\n";
 }
 
 bool parseOptions(int argc, char** argv, Options& options, bool& showHelp, bool& showVersion) {
@@ -77,7 +77,7 @@ bool parseOptions(int argc, char** argv, Options& options, bool& showHelp, bool&
         } else if (argument == "-o" || argument == "--target" || argument == "--cpu" ||
                    argument == "-I" || argument == "--module-path") {
             if (index + 1 >= argc) {
-                std::cerr << "swanc: missing value for '" << argument << "'\n";
+                std::cerr << "elang: missing value for '" << argument << "'\n";
                 return false;
             }
             const std::string value = argv[++index];
@@ -89,7 +89,7 @@ bool parseOptions(int argc, char** argv, Options& options, bool& showHelp, bool&
                    argument[1] == 'O' && argument[2] >= '0' && argument[2] <= '3') {
             options.optimizationLevel = static_cast<unsigned>(argument[2] - '0');
         } else if (!argument.empty() && argument.front() == '-') {
-            std::cerr << "swanc: unexpected option '" << argument << "'\n";
+            std::cerr << "elang: unexpected option '" << argument << "'\n";
             return false;
         } else {
             options.sources.push_back(argument);
@@ -100,20 +100,20 @@ bool parseOptions(int argc, char** argv, Options& options, bool& showHelp, bool&
         options.mode = OutputMode::Executable;
     if (showHelp || showVersion) return true;
     if (options.sources.empty()) {
-        std::cerr << "swanc: no source files were provided\n";
+        std::cerr << "elang: no source files were provided\n";
         return false;
     }
     if (options.mode != OutputMode::Check && options.sources.size() != 1) {
-        std::cerr << "swanc: native output currently requires exactly one source file\n";
+        std::cerr << "elang: native output currently requires exactly one source file\n";
         return false;
     }
     return true;
 }
 
-swanc::ir::OptimizationLevel irOptimizationLevel(unsigned level) {
-    if (level == 0) return swanc::ir::OptimizationLevel::None;
-    if (level == 1) return swanc::ir::OptimizationLevel::Basic;
-    return swanc::ir::OptimizationLevel::Aggressive;
+elang::ir::OptimizationLevel irOptimizationLevel(unsigned level) {
+    if (level == 0) return elang::ir::OptimizationLevel::None;
+    if (level == 1) return elang::ir::OptimizationLevel::Basic;
+    return elang::ir::OptimizationLevel::Aggressive;
 }
 
 std::filesystem::path resolveExecutablePath(const char* fallback) {
@@ -205,13 +205,13 @@ std::string findUiRuntimeLibrary(const std::filesystem::path& executablePath) {
 }
 
 void printDiagnostics(const std::string& filename,
-                      const swanc::CompilationResult& result) {
+                      const elang::CompilationResult& result) {
     for (const auto& diagnostic : result.diagnostics) {
         const std::string& sourceName = diagnostic.filename.empty()
             ? filename : diagnostic.filename;
         std::cerr << sourceName << ':' << diagnostic.location.line << ':'
                   << diagnostic.location.column << ": error: ["
-                  << swanc::compilationStageName(diagnostic.stage) << "]: "
+                  << elang::compilationStageName(diagnostic.stage) << "]: "
                   << diagnostic.message << '\n';
     }
 }
@@ -220,7 +220,7 @@ int compileSource(const std::string& filename, const Options& options,
                   const std::filesystem::path& executablePath) {
     std::ifstream input(filename, std::ios::binary);
     if (!input) {
-        std::cerr << "swanc: cannot open '" << filename << "'\n";
+        std::cerr << "elang: cannot open '" << filename << "'\n";
         return 2;
     }
     const std::string source(
@@ -228,20 +228,20 @@ int compileSource(const std::string& filename, const Options& options,
         std::istreambuf_iterator<char>()
     );
 
-    swanc::CompilerOptions compilerOptions;
+    elang::CompilerOptions compilerOptions;
     compilerOptions.optimizationLevel = irOptimizationLevel(options.optimizationLevel);
     compilerOptions.moduleSearchPaths = options.moduleSearchPaths;
-    // Release archives are relocatable: stdlib lives next to bin/swanc at
-    // ../share/swan/stdlib. Keep explicit -I paths first, then try this path.
+    // Release archives are relocatable: stdlib lives next to bin/elang at
+    // ../share/e/stdlib. Keep explicit -I paths first, then try this path.
     if (!executablePath.empty()) {
         const auto& executable = executablePath;
         if (!executable.empty()) {
             compilerOptions.moduleSearchPaths.push_back(
-                (executable.parent_path().parent_path() / "share" / "swan" / "stdlib").string()
+                (executable.parent_path().parent_path() / "share" / "e" / "stdlib").string()
             );
         }
     }
-    swanc::Compiler compiler(compilerOptions);
+    elang::Compiler compiler(compilerOptions);
     const auto compilation = compiler.compile(source, filename);
     printDiagnostics(filename, compilation);
     if (!compilation.ok()) return 1;
@@ -260,14 +260,14 @@ int compileSource(const std::string& filename, const Options& options,
         return 0;
     }
 
-    swanc::llvm_backend::LLVMModuleResult llvmModule;
-    auto stage = swanc::llvm_backend::Generator::run(compilation.module, llvmModule);
+    elang::llvm_backend::LLVMModuleResult llvmModule;
+    auto stage = elang::llvm_backend::Generator::run(compilation.module, llvmModule);
     if (!stage.ready()) {
         for (const auto& diagnostic : stage.diagnostics)
             std::cerr << filename << ": error: [LLVM IR generation]: " << diagnostic << '\n';
         return 1;
     }
-    stage = swanc::llvm_backend::Verifier::run(llvmModule);
+    stage = elang::llvm_backend::Verifier::run(llvmModule);
     if (!stage.ready()) {
         for (const auto& diagnostic : stage.diagnostics)
             std::cerr << filename << ": error: [LLVM verification]: " << diagnostic << '\n';
@@ -280,7 +280,7 @@ int compileSource(const std::string& filename, const Options& options,
         llvmModule.module->setTargetTriple(options.targetTriple);
 #endif
     }
-    stage = swanc::llvm_backend::Optimizer::run(llvmModule, options.optimizationLevel);
+    stage = elang::llvm_backend::Optimizer::run(llvmModule, options.optimizationLevel);
     if (!stage.ready()) {
         for (const auto& diagnostic : stage.diagnostics)
             std::cerr << filename << ": error: [LLVM optimization]: " << diagnostic << '\n';
@@ -303,31 +303,31 @@ int compileSource(const std::string& filename, const Options& options,
     }
 
     if (options.mode == OutputMode::LLVMIR) {
-        stage = swanc::emitter::Emitter::run(llvmModule, outputPath);
+        stage = elang::emitter::Emitter::run(llvmModule, outputPath);
         if (!stage.ready()) {
             for (const auto& diagnostic : stage.diagnostics)
-                std::cerr << "swanc: error: [emission]: " << diagnostic << '\n';
+                std::cerr << "elang: error: [emission]: " << diagnostic << '\n';
             return 1;
         }
         std::cout << filename << ": emitted LLVM IR to " << outputPath << '\n';
         return 0;
     }
 
-    swanc::llvm_backend::LLVMObjectResult object;
-    stage = swanc::llvm_backend::TargetCodeGenerator::run(
+    elang::llvm_backend::LLVMObjectResult object;
+    stage = elang::llvm_backend::TargetCodeGenerator::run(
         llvmModule, object, options.targetTriple, options.cpu
     );
     if (!stage.ready()) {
         for (const auto& diagnostic : stage.diagnostics)
-            std::cerr << "swanc: error: [target code generation]: " << diagnostic << '\n';
+            std::cerr << "elang: error: [target code generation]: " << diagnostic << '\n';
         return 1;
     }
 
     if (options.mode == OutputMode::Object) {
-        stage = swanc::emitter::Emitter::run(object, outputPath);
+        stage = elang::emitter::Emitter::run(object, outputPath);
         if (!stage.ready()) {
             for (const auto& diagnostic : stage.diagnostics)
-                std::cerr << "swanc: error: [object emission]: " << diagnostic << '\n';
+                std::cerr << "elang: error: [object emission]: " << diagnostic << '\n';
             return 1;
         }
         std::cout << filename << ": emitted object file to " << outputPath << '\n';
@@ -338,16 +338,16 @@ int compileSource(const std::string& filename, const Options& options,
         std::chrono::steady_clock::now().time_since_epoch().count();
     const std::filesystem::path temporaryObject =
         std::filesystem::temp_directory_path() /
-        (base + "." + std::to_string(temporaryNonce) + ".swan-link-input.o");
-    stage = swanc::emitter::Emitter::run(object, temporaryObject.string());
+        (base + "." + std::to_string(temporaryNonce) + ".e-link-input.o");
+    stage = elang::emitter::Emitter::run(object, temporaryObject.string());
     if (!stage.ready()) {
         for (const auto& diagnostic : stage.diagnostics)
-            std::cerr << "swanc: error: [object emission]: " << diagnostic << '\n';
+            std::cerr << "elang: error: [object emission]: " << diagnostic << '\n';
         return 1;
     }
 
-    swanc::linker::LinkRequest request;
-    // Do not bake the build machine's absolute compiler path into swanc.
+    elang::linker::LinkRequest request;
+    // Do not bake the build machine's absolute compiler path into elang.
     // Unix-like systems use their standard C++ driver; Windows uses clang++
     // from the separately installed LLVM distribution because link.exe does
     // not accept this driver's arguments.
@@ -385,20 +385,20 @@ int compileSource(const std::string& filename, const Options& options,
     request.objectFiles.push_back(temporaryObject.string());
     const std::string runtimeLibrary = findRuntimeLibrary(executablePath);
     if (runtimeLibrary.empty()) {
-        std::cerr << "error: Swan runtime library was not found; set SWAN_RUNTIME_LIBRARY\n";
+        std::cerr << "error: e runtime library was not found; set SWAN_RUNTIME_LIBRARY\n";
         return 1;
     }
     request.objectFiles.push_back(runtimeLibrary);
     const std::string uiRuntimeLibrary = findUiRuntimeLibrary(executablePath);
     if (uiRuntimeLibrary.empty()) {
-        std::cerr << "error: SwanUI runtime library was not found; set SWAN_UI_RUNTIME_LIBRARY\\n";
+        std::cerr << "error: eUI runtime library was not found; set SWAN_UI_RUNTIME_LIBRARY\\n";
         return 1;
     }
     request.objectFiles.push_back(uiRuntimeLibrary);
 #ifndef _WIN32
     request.arguments.push_back("-pthread");
 #else
-    // The Windows LLVM SDK and Swan runtime are built with the static MSVC
+    // The Windows LLVM SDK and e runtime are built with the static MSVC
     // CRT (/MT); keep generated executables on the same CRT to avoid mixing
     // allocator/runtime ownership across static-library boundaries.
     if (useBundledWindowsDriver) {
@@ -409,13 +409,13 @@ int compileSource(const std::string& filename, const Options& options,
 #endif
     if (!options.targetTriple.empty())
         request.arguments.push_back("--target=" + options.targetTriple);
-    swanc::linker::LinkResult linkResult;
-    stage = swanc::linker::Linker::run(request, linkResult);
+    elang::linker::LinkResult linkResult;
+    stage = elang::linker::Linker::run(request, linkResult);
     std::error_code removeError;
     std::filesystem::remove(temporaryObject, removeError);
     if (!stage.ready()) {
         for (const auto& diagnostic : stage.diagnostics)
-            std::cerr << "swanc: error: [linking]: " << diagnostic << '\n';
+            std::cerr << "elang: error: [linking]: " << diagnostic << '\n';
         return 1;
     }
 
@@ -438,7 +438,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (showVersion) {
-        std::cout << "swanc " << SWAN_VERSION << '\n';
+        std::cout << "elang " << SWAN_VERSION << '\n';
         return 0;
     }
 

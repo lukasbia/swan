@@ -1,4 +1,4 @@
-#include "swanc/frontend/ModuleResolver.hpp"
+#include "elang/frontend/ModuleResolver.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -7,7 +7,7 @@
 
 #include <stdexcept>
 
-namespace swanc::frontend {
+namespace elang::frontend {
 
 SourceFileId SourceManager::addSource(
     std::string name,
@@ -79,9 +79,9 @@ pipeline::StageResult SourceManager::run() {
     return result;
 }
 
-} // namespace swanc::frontend
+} // namespace elang::frontend
 
-namespace swanc::frontend {
+namespace elang::frontend {
 
 ModuleResolver::ModuleResolver(const SourceManager& sources) noexcept
     : sources_(sources) {}
@@ -239,4 +239,4 @@ pipeline::StageResult ModuleResolver::run() {
     return result;
 }
 
-} // namespace swanc::frontend
+} // namespace elang::frontend

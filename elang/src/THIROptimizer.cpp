@@ -1,6 +1,6 @@
-#include "swanc/thir/THIR.hpp"
-#include "swanc/driver/PassManager.hpp"
-#include "swanc/pipeline/PipelinePlan.hpp"
+#include "elang/thir/THIR.hpp"
+#include "elang/driver/PassManager.hpp"
+#include "elang/pipeline/PipelinePlan.hpp"
 
 #include <charconv>
 #include <cmath>
@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace swanc::thir {
+namespace elang::thir {
 namespace {
 bool parseInteger(const std::string& text, std::int64_t& value) {
     if (text.empty()) return false;
@@ -1577,4 +1577,4 @@ MonomorphizationPlan Monomorphizer::collect(const Module& module) {
     return plan;
 }
 
-} // namespace swanc::thir
+} // namespace elang::thir

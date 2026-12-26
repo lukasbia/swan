@@ -1,4 +1,4 @@
-#include "swanc/pipeline/Stages.hpp"
+#include "elang/pipeline/Stages.hpp"
 #include <algorithm>
 #include <cctype>
 #include <limits>
@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace swanc::monomorphization {
+namespace elang::monomorphization {
 namespace {
 using Substitutions = std::unordered_map<std::string, std::string>;
 pipeline::StageResult ok(const char* name) {
@@ -209,4 +209,4 @@ pipeline::StageResult Specializer::run(ir::Module& module){
     }
     return ok("monomorphization");
 }
-} // namespace swanc::monomorphization
+} // namespace elang::monomorphization

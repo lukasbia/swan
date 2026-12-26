@@ -1,11 +1,11 @@
-#include "swanc/cmm/CMM.hpp"
+#include "elang/cmm/CMM.hpp"
 
 #include <algorithm>
 #include <cstdint>
 #include <unordered_map>
 #include <unordered_set>
 
-namespace swanc::cmm {
+namespace elang::cmm {
 namespace {
 
 LocalFacts* findFacts(FunctionFacts& function, mir::LocalId id) {
@@ -1032,4 +1032,4 @@ void AggregateLayout::run(const mir::Module& module, AnalysisResult& result) {
     }
 }
 
-} // namespace swanc::cmm
+} // namespace elang::cmm

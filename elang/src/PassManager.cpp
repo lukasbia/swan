@@ -1,10 +1,10 @@
-#include "swanc/driver/PassManager.hpp"
+#include "elang/driver/PassManager.hpp"
 
 #include <algorithm>
 #include <limits>
 #include <unordered_set>
 
-namespace swanc::driver {
+namespace elang::driver {
 void PassManager::add(Pass pass) {
     if (pass) passes_.push_back(pass);
 }

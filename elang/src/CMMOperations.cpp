@@ -1,4 +1,4 @@
-#include "swanc/cmm/CMM.hpp"
+#include "elang/cmm/CMM.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -6,7 +6,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace swanc::cmm {
+namespace elang::cmm {
 namespace {
 
 LocalFacts* localFacts(FunctionFacts& facts, mir::LocalId local) {
@@ -1396,4 +1396,4 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
     return result;
 }
 
-} // namespace swanc::cmm
+} // namespace elang::cmm

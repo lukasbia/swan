@@ -1,11 +1,11 @@
-#include "swanc/parser/Parser.hpp"
+#include "elang/parser/Parser.hpp"
 
 #include <algorithm>
 #include <array>
 #include <iterator>
 #include <utility>
 
-namespace swanc::parser {
+namespace elang::parser {
 
 using K = TokenKind;
 using T = Token;
@@ -1746,4 +1746,4 @@ std::unique_ptr<E> Parser::primary() {
     }
 }
 
-} // namespace swanc::parser
+} // namespace elang::parser

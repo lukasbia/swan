@@ -1,13 +1,13 @@
-#include "swanc/Compiler.hpp"
+#include "elang/Compiler.hpp"
 
-#include "swanc/Lexer.hpp"
-#include "swanc/cmm/SourcePipeline.hpp"
-#include "swanc/parser/Parser.hpp"
-#include "swanc/semantic/SemanticAnalyzer.hpp"
-#include "swanc/semantic/TraitResolution.hpp"
-#include "swanc/semantic/MacroExpansion.hpp"
-#include "swanc/pipeline/Stages.hpp"
-#include "swanc/frontend/ModuleResolver.hpp"
+#include "elang/Lexer.hpp"
+#include "elang/cmm/SourcePipeline.hpp"
+#include "elang/parser/Parser.hpp"
+#include "elang/semantic/SemanticAnalyzer.hpp"
+#include "elang/semantic/TraitResolution.hpp"
+#include "elang/semantic/MacroExpansion.hpp"
+#include "elang/pipeline/Stages.hpp"
+#include "elang/frontend/ModuleResolver.hpp"
 
 #include <algorithm>
 #include <array>
@@ -19,7 +19,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace swanc {
+namespace elang {
 namespace {
 
 std::string normalizeImportName(std::string name) {
@@ -964,4 +964,4 @@ const char* compilationStageName(CompilationStage stage) noexcept {
     return "unknown";
 }
 
-} // namespace swanc
+} // namespace elang

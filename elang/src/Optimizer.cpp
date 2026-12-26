@@ -1,4 +1,4 @@
-#include "swanc/ir/Optimizer.hpp"
+#include "elang/ir/Optimizer.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -9,7 +9,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace swanc::ir {
+namespace elang::ir {
 namespace {
 
 // Only operations with no possible runtime effects or traps are removable.
@@ -1098,4 +1098,4 @@ OptimizationResult Optimizer::optimize(
     return result;
 }
 
-} // namespace swanc::ir
+} // namespace elang::ir

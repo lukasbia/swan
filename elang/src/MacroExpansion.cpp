@@ -1,4 +1,4 @@
-#include "swanc/semantic/MacroExpansion.hpp"
+#include "elang/semantic/MacroExpansion.hpp"
 
 #include <algorithm>
 #include <array>
@@ -6,7 +6,7 @@
 #include <unordered_set>
 #include <utility>
 
-namespace swanc::macro {
+namespace elang::macro {
 namespace {
 
 using MacroMap = std::unordered_map<std::string, struct MacroDefinition>;
@@ -471,4 +471,4 @@ ExpansionResult Expander::expand(const std::vector<Token>& input) const {
     return result;
 }
 
-} // namespace swanc::macro
+} // namespace elang::macro

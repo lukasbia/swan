@@ -1,4 +1,4 @@
-#include "swanc/cmm/SourcePipeline.hpp"
+#include "elang/cmm/SourcePipeline.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 
-namespace swanc::cmm::source {
+namespace elang::cmm::source {
 namespace {
 
 struct Delimiter {
@@ -1249,4 +1249,4 @@ const char* stageName(Stage stage) noexcept {
     return "unknown CMM source stage";
 }
 
-} // namespace swanc::cmm::source
+} // namespace elang::cmm::source

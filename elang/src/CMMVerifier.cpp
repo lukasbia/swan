@@ -1,9 +1,9 @@
-#include "swanc/cmm/CMM.hpp"
+#include "elang/cmm/CMM.hpp"
 
 #include <algorithm>
 #include <unordered_set>
 
-namespace swanc::cmm {
+namespace elang::cmm {
 
 std::vector<Diagnostic> Verifier::verify(const mir::Module& module, const Plan& plan) {
     std::vector<Diagnostic> diagnostics;
@@ -296,4 +296,4 @@ Plan Pipeline::run(const mir::Module& module) {
     return plan;
 }
 
-} // namespace swanc::cmm
+} // namespace elang::cmm
