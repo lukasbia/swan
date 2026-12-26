@@ -11,36 +11,44 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Locate winget LLVM installation
+      - name: Verify winget LLVM toolchain
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          $roots = [System.Collections.Generic.List[string]]::new()
-          if ($env:LLVM_PATH) { $roots.Add($env:LLVM_PATH) }
-          if ($env:ProgramFiles) { $roots.Add((Join-Path $env:ProgramFiles 'LLVM')) }
-          $clang = Get-Command clang.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if ($clang) {
-            $clangRoot = Split-Path (Split-Path $clang.Source -Parent) -Parent
-            if ($clangRoot) { $roots.Add($clangRoot) }
+          $ErrorActionPreference = "Stop"
+          if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+            throw "winget.exe is unavailable to the self-hosted runner account. Install LLVM.LLVM for that Windows account and restart the runner."
           }
-          $llvmDir = $null
-          foreach ($root in ($roots | Select-Object -Unique)) {
-            if (Test-Path $root) {
-              $candidate = Join-Path $root 'lib\cmake\llvm\LLVMConfig.cmake'
-              if (Test-Path $candidate) { $llvmDir = Split-Path $candidate -Parent; break }
-              $config = Get-ChildItem -Path $root -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-              if ($config) { $llvmDir = $config.DirectoryName; break }
+          $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
+          $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+          $llvmBin = Join-Path $env:ProgramFiles "LLVM\bin"
+          $env:Path = "$llvmBin;$machinePath;$userPath;$env:Path"
+          foreach ($tool in @("clang.exe", "clang++.exe")) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              throw "$tool is missing. Install LLVM with: winget install --id LLVM.LLVM --exact --source winget --accept-package-agreements --accept-source-agreements"
             }
+          }
+          clang --version
+          $roots = @(
+            (Join-Path $env:ProgramFiles "LLVM"),
+            $env:LLVM_DIR,
+            $env:LLVM_PATH
+          ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique
+          $llvmDir = $null
+          foreach ($root in $roots) {
+            $config = if ((Get-Item $root).PSIsContainer) {
+              Get-ChildItem -Path $root -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            } else { Get-Item $root -ErrorAction SilentlyContinue }
+            if ($config -and $config.Name -eq "LLVMConfig.cmake") { $llvmDir = $config.DirectoryName; break }
           }
           if (-not $llvmDir) {
             $llvmConfig = Get-Command llvm-config.exe, llvm-config -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($llvmConfig) { $llvmDir = (& $llvmConfig.Source --cmakedir).Trim() }
           }
-          if (-not $llvmDir -or -not (Test-Path (Join-Path $llvmDir 'LLVMConfig.cmake'))) {
-            throw "LLVM CMake development files were not found. Install the LLVM.LLVM winget package with its CMake development files; searched: $($roots -join ', ')."
+          if (-not $llvmDir -or -not (Test-Path (Join-Path $llvmDir "LLVMConfig.cmake"))) {
+            throw "clang is available, but LLVMConfig.cmake is missing. Install the full LLVM development package for the runner account; e requires LLVM CMake development files."
           }
           "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "Using LLVM CMake package at $llvmDir"
+          Write-Host "Using LLVM from $llvmDir"
       - name: Install Ninja build tool
         shell: pwsh
         run: |
