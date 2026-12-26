@@ -1,4 +1,4 @@
-name: Swan SIL Optimizer
+name: e SIL Optimizer
 
 on:
   push:
@@ -24,24 +24,10 @@ on:
 
 jobs:
   sil-optimizer:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
-      - name: Install build dependencies
-        run: |
-          # Hosted images may include a Microsoft package feed that can
-          # intermittently return 403 and abort apt-get update. SIL's build
-          # dependencies come from Ubuntu repositories, so disable only that
-          # unrelated feed before refreshing package metadata.
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if [ -f "$source" ] && sudo grep -q "packages.microsoft.com" "$source"; then
-              sudo rm -f "$source"
-            fi
-          done
-          sudo apt-get update
-          sudo apt-get install --yes clang cmake ninja-build llvm-dev
 
       - name: Configure
         run: >-
@@ -50,8 +36,8 @@ jobs:
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Release
 
-      - name: Build SIL optimizer and tests
+      - name: Build e SIL optimizer and tests
         run: cmake --build build-sil --target swan_sil_optimizer_tests --parallel 2
 
-      - name: Run SIL optimizer tests
+      - name: Run e SIL optimizer tests
         run: ctest --test-dir build-sil -R '^swan_sil_optimizer_tests$' --output-on-failure
