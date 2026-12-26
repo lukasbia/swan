@@ -1,6 +1,6 @@
 {
-  "scopeName": "source.swan",
-  "name": "Swan",
+  "scopeName": "source.e",
+  "name": "e",
   "patterns": [
     {
       "include": "#comments"
@@ -37,12 +37,12 @@
     "comments": {
       "patterns": [
         {
-          "name": "comment.line.double-slash.swan",
+          "name": "comment.line.double-slash.e",
           "begin": "//",
           "end": "$"
         },
         {
-          "name": "comment.block.swan",
+          "name": "comment.block.e",
           "begin": "/\\*",
           "end": "\\*/"
         }
@@ -51,37 +51,37 @@
     "strings": {
       "patterns": [
         {
-          "name": "string.quoted.double.swan",
+          "name": "string.quoted.double.e",
           "begin": "\"",
           "beginCaptures": {
             "0": {
-              "name": "punctuation.definition.string.begin.swan"
+              "name": "punctuation.definition.string.begin.e"
             }
           },
           "end": "\"",
           "endCaptures": {
             "0": {
-              "name": "punctuation.definition.string.end.swan"
+              "name": "punctuation.definition.string.end.e"
             }
           },
           "patterns": [
             {
-              "name": "constant.character.escape.swan",
+              "name": "constant.character.escape.e",
               "match": "\\\\(?:[\\\\\"'nrt0]|u\\\\{[0-9A-Fa-f]+\\\\})"
             },
             {
-              "name": "constant.character.escape.swan",
+              "name": "constant.character.escape.e",
               "match": "\\\\."
             }
           ]
         },
         {
-          "name": "string.quoted.single.swan",
+          "name": "string.quoted.single.e",
           "begin": "'",
           "end": "'",
           "patterns": [
             {
-              "name": "constant.character.escape.swan",
+              "name": "constant.character.escape.e",
               "match": "\\\\."
             }
           ]
@@ -91,11 +91,11 @@
     "numbers": {
       "patterns": [
         {
-          "name": "constant.numeric.float.swan",
+          "name": "constant.numeric.float.e",
           "match": "\\b[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)\\b"
         },
         {
-          "name": "constant.numeric.integer.swan",
+          "name": "constant.numeric.integer.e",
           "match": "\\b(?:0[xX][0-9A-Fa-f](?:_?[0-9A-Fa-f])*|0[bB][01](?:_?[01])*|0[oO][0-7](?:_?[0-7])*|[0-9](?:_?[0-9])*)\\b"
         }
       ]
@@ -103,7 +103,7 @@
     "attributes": {
       "patterns": [
         {
-          "name": "storage.type.attribute.swan",
+          "name": "storage.type.attribute.e",
           "match": "@[A-Za-z_][A-Za-z0-9_]*"
         }
       ]
@@ -111,23 +111,23 @@
     "keywords": {
       "patterns": [
         {
-          "name": "keyword.control.swan",
+          "name": "keyword.control.e",
           "match": "\\b(?:if|else|while|for|in|match|return|break|continue|loop|defer)\\b"
         },
         {
-          "name": "keyword.declaration.swan",
+          "name": "keyword.declaration.e",
           "match": "\\b(?:fn|let|var|const|struct|enum|trait|impl|type|module|mod|import|from|as|use|pub|extern)\\b"
         },
         {
-          "name": "keyword.operator.logical.swan",
+          "name": "keyword.operator.logical.e",
           "match": "\\b(?:and|or|not)\\b|&&|\\|\\|"
         },
         {
-          "name": "constant.language.boolean.swan",
+          "name": "constant.language.boolean.e",
           "match": "\\b(?:true|false)\\b"
         },
         {
-          "name": "constant.language.null.swan",
+          "name": "constant.language.null.e",
           "match": "\\b(?:null|none|None)\\b"
         }
       ]
@@ -135,11 +135,11 @@
     "types": {
       "patterns": [
         {
-          "name": "storage.type.primitive.swan",
+          "name": "storage.type.primitive.e",
           "match": "\\b(?:Bool|Boolean|Char|String|Str|Byte|Int|Int8|Int16|Int32|Int64|UInt|UInt8|UInt16|UInt32|UInt64|Float|Float32|Float64|Double|Unit|Void|Never|Array|Slice|Option|Result|Map|Set)\\b"
         },
         {
-          "name": "entity.name.type.swan",
+          "name": "entity.name.type.e",
           "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
         }
       ]
@@ -147,7 +147,7 @@
     "constants": {
       "patterns": [
         {
-          "name": "constant.language.swan",
+          "name": "constant.language.e",
           "match": "\\b(?:Self|self|super)\\b"
         }
       ]
@@ -155,11 +155,11 @@
     "functions": {
       "patterns": [
         {
-          "name": "entity.name.function.swan",
+          "name": "entity.name.function.e",
           "match": "(?<=\\bfn\\s)[A-Za-z_][A-Za-z0-9_]*"
         },
         {
-          "name": "support.function.builtin.swan",
+          "name": "support.function.builtin.e",
           "match": "\\b(?:print|println|len|assert|panic|alloc|free|clone|drop)\\b(?=\\s*\\()"
         }
       ]
@@ -167,23 +167,23 @@
     "operators": {
       "patterns": [
         {
-          "name": "keyword.operator.assignment.swan",
+          "name": "keyword.operator.assignment.e",
           "match": "(?:\\+=|-=|\\*=|/=|%=|=(?!=))"
         },
         {
-          "name": "keyword.operator.comparison.swan",
+          "name": "keyword.operator.comparison.e",
           "match": "(?:==|!=|<=|>=|<|>)"
         },
         {
-          "name": "keyword.operator.arithmetic.swan",
+          "name": "keyword.operator.arithmetic.e",
           "match": "(?:\\+|-|\\*|/|%|\\*\\*)"
         },
         {
-          "name": "keyword.operator.bitwise.swan",
+          "name": "keyword.operator.bitwise.e",
           "match": "(?:&|\\||\\^|~|<<|>>)"
         },
         {
-          "name": "keyword.operator.other.swan",
+          "name": "keyword.operator.other.e",
           "match": "(?:!|\\?|->|=>|\\.\\.)"
         }
       ]
@@ -191,19 +191,19 @@
     "punctuation": {
       "patterns": [
         {
-          "name": "punctuation.separator.swan",
+          "name": "punctuation.separator.e",
           "match": "[,;:]"
         },
         {
-          "name": "punctuation.accessor.swan",
+          "name": "punctuation.accessor.e",
           "match": "\\."
         },
         {
-          "name": "punctuation.section.group.begin.swan",
+          "name": "punctuation.section.group.begin.e",
           "match": "[({\\[]"
         },
         {
-          "name": "punctuation.section.group.end.swan",
+          "name": "punctuation.section.group.end.e",
           "match": "[)}\\]]"
         }
       ]
