@@ -1,4 +1,4 @@
-name: Swan CI
+name: e CI
 
 on:
   push:
@@ -8,27 +8,12 @@ on:
 
 jobs:
   macro-expansion-tests:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Install Clang, CMake, and LLVM
-        run: |
-          # Hosted images may include a Microsoft package feed that can
-          # intermittently return 403 and abort apt-get update. Swan's build
-          # dependencies come from the Ubuntu repositories, so disable only
-          # that unrelated feed before refreshing package metadata.
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if [ -f "$source" ] && sudo grep -q "packages.microsoft.com" "$source"; then
-              sudo rm -f "$source"
-            fi
-          done
-          sudo apt-get update
-          sudo apt-get install --yes clang cmake ninja-build llvm-dev lld
       - name: Validate GitHub Actions workflow syntax
-        run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@latest
-          "$(go env GOPATH)/bin/actionlint" .github/workflows/*.yml
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@latest .github/workflows/*.yml
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
@@ -41,63 +26,37 @@ jobs:
         run: ctest --test-dir build -R '^swan_macro_expansion_tests$' --output-on-failure
 
   swanui-native-validation:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Install Clang, CMake, and LLVM
-        run: |
-          # Hosted images may include a Microsoft package feed that can
-          # intermittently return 403 and abort apt-get update. Swan's build
-          # dependencies come from the Ubuntu repositories, so disable only
-          # that unrelated feed before refreshing package metadata.
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if [ -f "$source" ] && sudo grep -q "packages.microsoft.com" "$source"; then
-              sudo rm -f "$source"
-            fi
-          done
-          sudo apt-get update
-          sudo apt-get install --yes clang cmake ninja-build llvm-dev lld
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Release
-      - name: Build SwanUI runtime and compiler
+      - name: Build e UI runtime and compiler
         run: cmake --build build --target swanc swan_ui_runtime_tests swan_ui_animation_tests --parallel 2
-      - name: Run SwanUI runtime and native application tests
+      - name: Run e UI runtime and native application tests
         run: ctest --test-dir build -R '^(swan_ui_runtime_tests|swan_ui_animation_tests|swanc_swanui_import)$' --output-on-failure
-      - name: Configure SwanUI sanitizer build
+      - name: Configure e UI sanitizer build
         run: >-
           cmake -S . -B build-swanui-sanitized -G Ninja
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Debug
           -DSWAN_ENABLE_RUNTIME_SANITIZERS=ON
-      - name: Build sanitized SwanUI runtime tests
+      - name: Build sanitized e UI runtime tests
         run: cmake --build build-swanui-sanitized --target swan_ui_runtime_tests swan_ui_animation_tests --parallel 2
-      - name: Run sanitized SwanUI runtime tests
+      - name: Run sanitized e UI runtime tests
         run: ctest --test-dir build-swanui-sanitized -R '^(swan_ui_runtime_tests|swan_ui_animation_tests)$' --output-on-failure
 
   clang-build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Install Clang, CMake, and LLVM
-        run: |
-          # Hosted images may include a Microsoft package feed that can
-          # intermittently return 403 and abort apt-get update. Swan's build
-          # dependencies come from the Ubuntu repositories, so disable only
-          # that unrelated feed before refreshing package metadata.
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if [ -f "$source" ] && sudo grep -q "packages.microsoft.com" "$source"; then
-              sudo rm -f "$source"
-            fi
-          done
-          sudo apt-get update
-          sudo apt-get install --yes clang cmake ninja-build llvm-dev lld
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
@@ -108,12 +67,12 @@ jobs:
         run: cmake --build build --parallel 2
       - name: Run SIL optimizer tests
         run: ctest --test-dir build -R '^swan_sil_optimizer_tests$' --output-on-failure
-      - name: Generate Goose-shaped Swan workloads
-        run: python3 benchmarks/generate_workloads.py --output build/bench-workloads
-      - name: Benchmark Swan compilation
+      - name: Generate e-shaped workloads
+        run: python benchmarks/generate_workloads.py --output build/bench-workloads
+      - name: Benchmark e compilation
         run: >-
-          python3 benchmarks/run_compilation.py
-          --compiler ./build/swanc
+          python benchmarks/run_compilation.py
+          --compiler build/swanc.exe
           --workloads build/bench-workloads
           --output build/benchmark-results
           --warmups 1
@@ -121,7 +80,7 @@ jobs:
       - name: Upload benchmark results
         uses: actions/upload-artifact@v4
         with:
-          name: swan-benchmark-results
+          name: e-benchmark-results
           path: |
             build/benchmark-results/results.json
             build/benchmark-results/results.csv
@@ -151,6 +110,6 @@ jobs:
       - name: Build parser fuzz target
         run: cmake --build build-fuzz --target swanc_parser_fuzz --parallel 2
       - name: Smoke-test lexer fuzz target
-        run: ./build-fuzz/swanc_lexer_fuzz -runs=1000 -max_len=2048
+        run: .\build-fuzz\swanc_lexer_fuzz.exe -runs=1000 -max_len=2048
       - name: Smoke-test parser fuzz target
-        run: ./build-fuzz/swanc_parser_fuzz -runs=1000 -max_len=2048 tests/parser_fuzz_corpus
+        run: .\build-fuzz\swanc_parser_fuzz.exe -runs=1000 -max_len=2048 tests/parser_fuzz_corpus
