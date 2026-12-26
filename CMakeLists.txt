@@ -3,25 +3,71 @@ project(e VERSION 1.0.0 LANGUAGES C CXX)
 
 set(ELANG_VERSION "${PROJECT_VERSION}" CACHE STRING "e compiler version")
 
-# Use the same native Windows LLVM toolchain as the UNIS repository:
-# clang/clang++ plus the LLVM headers and monolithic import library. Do not
-# require LLVMConfig.cmake or llvm-config to be installed.
+# Discover the LLVM development files independently from clang.exe.
+# Self-hosted runners may install the compiler and LLVM SDK in different roots.
+# No LLVMConfig.cmake or llvm-config executable is required.
 set(ELANG_LLVM_ROOT "" CACHE PATH "LLVM installation root")
-if(NOT ELANG_LLVM_ROOT)
-    find_program(ELANG_CLANG_EXECUTABLE NAMES clang clang.exe REQUIRED)
+set(ELANG_LLVM_INCLUDE_HINT "" CACHE PATH "Directory containing llvm/IR/Module.h")
+set(ELANG_LLVM_LIBRARY_HINT "" CACHE PATH "Directory containing the LLVM import library")
+
+find_program(ELANG_CLANG_EXECUTABLE NAMES clang clang.exe)
+if(NOT ELANG_LLVM_ROOT AND ELANG_CLANG_EXECUTABLE)
     get_filename_component(ELANG_CLANG_BIN "${ELANG_CLANG_EXECUTABLE}" DIRECTORY)
     get_filename_component(ELANG_LLVM_ROOT "${ELANG_CLANG_BIN}" DIRECTORY)
 endif()
+
+set(_elang_llvm_roots
+    "${ELANG_LLVM_ROOT}"
+    "$ENV{LLVM_ROOT}"
+    "$ENV{LLVM_HOME}"
+    "$ENV{LLVM_PATH}"
+    "$ENV{LLVM_INSTALL_DIR}"
+    "$ENV{LLVM_DIR}"
+    ${CMAKE_PREFIX_PATH}
+)
+set(_elang_llvm_include_hints
+    "${ELANG_LLVM_INCLUDE_HINT}"
+    "$ENV{LLVM_INCLUDE_DIR}"
+    "$ENV{LLVM_INCLUDE_DIRS}"
+)
+set(_elang_llvm_library_hints
+    "${ELANG_LLVM_LIBRARY_HINT}"
+    "$ENV{LLVM_LIBRARY_DIR}"
+    "$ENV{LLVM_LIBRARY_DIRS}"
+)
+foreach(_root IN LISTS _elang_llvm_roots)
+    if(_root)
+        list(APPEND _elang_llvm_include_hints "${_root}/include")
+        list(APPEND _elang_llvm_library_hints "${_root}/lib" "${_root}/lib64")
+    endif()
+endforeach()
+
 find_path(LLVM_INCLUDE_DIR
     NAMES llvm/IR/Module.h
-    HINTS "${ELANG_LLVM_ROOT}/include"
-    REQUIRED
+    HINTS ${_elang_llvm_include_hints}
+    PATH_SUFFIXES include
 )
+if(NOT LLVM_INCLUDE_DIR)
+    message(FATAL_ERROR
+        "LLVM headers were not found (expected llvm/IR/Module.h). "
+        "Set LLVM_INCLUDE_DIR or ELANG_LLVM_INCLUDE_HINT to the LLVM SDK include directory. "
+        "Searched roots: ${_elang_llvm_roots}"
+    )
+endif()
+
 find_library(ELANG_LLVM_LIBRARY
     NAMES LLVM LLVM-23 LLVM-22 LLVM-21 LLVM-20 LLVM-19 LLVM-18
-    HINTS "${ELANG_LLVM_ROOT}/lib" "${ELANG_LLVM_ROOT}/lib64"
-    REQUIRED
+    HINTS ${_elang_llvm_library_hints}
+    PATH_SUFFIXES lib lib64
 )
+if(NOT ELANG_LLVM_LIBRARY)
+    message(FATAL_ERROR
+        "LLVM import library was not found. Set LLVM_LIBRARY_DIR or ELANG_LLVM_LIBRARY_HINT "
+        "to the directory containing the LLVM library."
+    )
+endif()
+message(STATUS "e LLVM headers: ${LLVM_INCLUDE_DIR}")
+message(STATUS "e LLVM library: ${ELANG_LLVM_LIBRARY}")
 set(ELANG_LLVM_LIBS "${ELANG_LLVM_LIBRARY}")
 
 # The compiler implementation is C++17. Use the host toolchain to build elang;
