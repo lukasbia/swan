@@ -3,27 +3,26 @@ project(e VERSION 1.0.0 LANGUAGES C CXX)
 
 set(ELANG_VERSION "${PROJECT_VERSION}" CACHE STRING "e compiler version")
 
-find_program(LLVM_CONFIG_EXECUTABLE NAMES llvm-config llvm-config-21 llvm-config-20 llvm-config-19 llvm-config-18 llvm-config-17 llvm-config-16 llvm-config-15 llvm-config-14)
-if(LLVM_CONFIG_EXECUTABLE)
-    execute_process(
-        COMMAND ${LLVM_CONFIG_EXECUTABLE} --cmakedir
-        OUTPUT_VARIABLE LLVM_CMAKE_DIR
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        RESULT_VARIABLE LLVM_CONFIG_RESULT
-    )
-    if(NOT LLVM_CONFIG_RESULT EQUAL 0)
-        message(FATAL_ERROR "Could not locate LLVM CMake package using llvm-config.")
-    endif()
-    find_package(LLVM CONFIG REQUIRED PATHS "${LLVM_CMAKE_DIR}" NO_DEFAULT_PATH)
-else()
-    # Official Windows LLVM packages provide LLVMConfig.cmake but may omit
-    # llvm-config. In that case let LLVM_DIR / CMAKE_PREFIX_PATH locate it.
-    find_package(LLVM CONFIG REQUIRED)
+# Use the same native Windows LLVM toolchain as the UNIS repository:
+# clang/clang++ plus the LLVM headers and monolithic import library. Do not
+# require LLVMConfig.cmake or llvm-config to be installed.
+set(ELANG_LLVM_ROOT "" CACHE PATH "LLVM installation root")
+if(NOT ELANG_LLVM_ROOT)
+    find_program(ELANG_CLANG_EXECUTABLE NAMES clang clang.exe REQUIRED)
+    get_filename_component(ELANG_CLANG_BIN "${ELANG_CLANG_EXECUTABLE}" DIRECTORY)
+    get_filename_component(ELANG_LLVM_ROOT "${ELANG_CLANG_BIN}" DIRECTORY)
 endif()
-add_definitions(${LLVM_DEFINITIONS})
-# e release binaries dynamically link LLVM. Users install LLVM separately.
-set(LLVM_LINK_LLVM_DYLIB ON)
-llvm_map_components_to_libnames(ELANG_LLVM_LIBS Core Support Analysis Passes native)
+find_path(LLVM_INCLUDE_DIR
+    NAMES llvm/IR/Module.h
+    HINTS "${ELANG_LLVM_ROOT}/include"
+    REQUIRED
+)
+find_library(ELANG_LLVM_LIBRARY
+    NAMES LLVM LLVM-23 LLVM-22 LLVM-21 LLVM-20 LLVM-19 LLVM-18
+    HINTS "${ELANG_LLVM_ROOT}/lib" "${ELANG_LLVM_ROOT}/lib64"
+    REQUIRED
+)
+set(ELANG_LLVM_LIBS "${ELANG_LLVM_LIBRARY}")
 
 # The compiler implementation is C++17. Use the host toolchain to build elang;
 # e source compilation will use LLVM APIs directly, not a compiler driver.
@@ -361,7 +360,7 @@ target_include_directories(e_compiler_pipeline PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_include_directories(e_compiler_pipeline SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS})
+target_include_directories(e_compiler_pipeline SYSTEM PUBLIC ${LLVM_INCLUDE_DIR})
 target_compile_options(e_compiler_pipeline PRIVATE -Wall -Wextra -Wpedantic)
 target_compile_definitions(e_compiler_pipeline PRIVATE ELANG_HAS_LLVM=1)
 target_link_libraries(e_compiler_pipeline PUBLIC ${ELANG_LLVM_LIBS} e_sil_optimizer elang_ir)
