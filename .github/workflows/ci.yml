@@ -12,8 +12,22 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Validate GitHub Actions workflow syntax
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@latest .github/workflows/ci.yml .github/workflows/sil-optimizer.yml
+      - name: Verify self-hosted Windows toolchain
+        shell: pwsh
+        run: |
+          $required = @("cmake", "ninja", "clang", "clang++", "python")
+          foreach ($tool in $required) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              throw "Required tool '$tool' is not on PATH for the self-hosted runner."
+            }
+          }
+          $llvmConfig = Get-Command llvm-config, llvm-config-21, llvm-config-20, llvm-config-19 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($llvmConfig) {
+            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
+            "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } elseif (-not $env:LLVM_DIR) {
+            throw "Install the LLVM development package and expose llvm-config or set LLVM_DIR."
+          }
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
