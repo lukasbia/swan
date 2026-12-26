@@ -1,13 +1,13 @@
-# Swan 1.0.0 binary release
+# e 1.0.0 binary release
 
 Version tags matching `v*` are published by `.github/workflows/release-external-llvm.yml` as platform-specific compiler packages. The former `.github/workflows/release.yml` workflow has been retired; only the external-LLVM workflow builds and publishes release assets.
 
 | Platform | Compiler executable | Download |
 |---|---|---|
-| Linux x64 | `bin/swanc` | `.tar.gz` |
-| macOS Apple Silicon arm64 | `bin/swanc` | `.tar.gz` |
+| Linux x64 | `bin/elang` | `.tar.gz` |
+| macOS Apple Silicon arm64 | `bin/elang` | `.tar.gz` |
 
-Each `swan-*` package contains the compiler, `swan-lex`, Swan runtime libraries, and the standard library in `share/swan/`. No LLVM components are included: no LLVM SDK, headers, CMake files, tools, static or shared libraries, or debug symbols. LLVM is a mandatory external dependency and must be installed separately. Linux and macOS downloads are `.tar.gz` archives containing `bin/swanc`. Windows and Intel macOS builds are temporarily unavailable while their LLVM toolchain setup is being reworked; they are planned for future support.
+Each `e-*` package contains the compiler, `elang-lex`, e runtime libraries, and the standard library in `share/e/`. No LLVM components are included: no LLVM SDK, headers, CMake files, tools, static or shared libraries, or debug symbols. LLVM is a mandatory external dependency and must be installed separately. Linux and macOS downloads are `.tar.gz` archives containing `bin/elang`. Windows and Intel macOS builds are temporarily unavailable while their LLVM toolchain setup is being reworked; they are planned for future support.
 
 ## Required dependency: LLVM 20
 
@@ -31,15 +31,15 @@ Native executable linking also requires the platform's C++ toolchain and SDK:
 - macOS: Xcode Command Line Tools.
 - Linux: a compatible C++ compiler/linker driver and system development libraries.
 
-Set `SWAN_CXX` to select a linker driver explicitly; otherwise Swan uses `c++` on Linux/macOS.
+Set `ELANG_CXX` to select a linker driver explicitly; otherwise e uses `c++` on Linux/macOS.
 
 Linux/macOS:
 
 ```sh
-./bin/swanc program.swan -o program
+./bin/elang program.e -o program
 ```
 
-The compiler locates Swan's runtime and standard-library files relative to its own installation directory, so the archive can be extracted anywhere. LLVM remains a separate system dependency.
+The compiler locates e's runtime and standard-library files relative to its own installation directory, so the archive can be extracted anywhere. LLVM remains a separate system dependency.
 
 ## Publish a release
 
