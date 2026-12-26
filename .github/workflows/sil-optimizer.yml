@@ -2,7 +2,7 @@ name: e SIL Optimizer
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "elang/src/SIL.cpp"
       - "elang/include/swanc/sil/**"
