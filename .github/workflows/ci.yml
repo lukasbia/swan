@@ -34,6 +34,7 @@ jobs:
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Release
+          -DLLVM_DIR="$env:LLVM_DIR"
       - name: Build macro expansion tests
         run: cmake --build build --target swan_macro_expansion_tests --parallel 2
       - name: Run macro expansion tests
@@ -50,6 +51,7 @@ jobs:
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Release
+          -DLLVM_DIR="$env:LLVM_DIR"
       - name: Build e UI runtime and compiler
         run: cmake --build build --target swanc swan_ui_runtime_tests swan_ui_animation_tests --parallel 2
       - name: Run e UI runtime and native application tests
@@ -60,6 +62,7 @@ jobs:
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Debug
+          -DLLVM_DIR="$env:LLVM_DIR"
           -DSWAN_ENABLE_RUNTIME_SANITIZERS=ON
       - name: Build sanitized e UI runtime tests
         run: cmake --build build-swanui-sanitized --target swan_ui_runtime_tests swan_ui_animation_tests --parallel 2
@@ -77,6 +80,7 @@ jobs:
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Release
+          -DLLVM_DIR="$env:LLVM_DIR"
       - name: Build
         run: cmake --build build --parallel 2
       - name: Run SIL optimizer tests
@@ -107,6 +111,7 @@ jobs:
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Debug
+          -DLLVM_DIR="$env:LLVM_DIR"
           -DSWAN_ENABLE_RUNTIME_SANITIZERS=ON
       - name: Build sanitized runtime stress tests
         run: cmake --build build-runtime-sanitized --target swan_runtime_memory_tests swan_runtime_api_tests swan_ui_runtime_tests swan_ui_animation_tests --parallel 2
@@ -118,6 +123,7 @@ jobs:
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Debug
+          -DLLVM_DIR="$env:LLVM_DIR"
           -DSWAN_ENABLE_FUZZING=ON
       - name: Build lexer fuzz target
         run: cmake --build build-fuzz --target swanc_lexer_fuzz --parallel 2
