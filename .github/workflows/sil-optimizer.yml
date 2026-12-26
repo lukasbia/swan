@@ -15,7 +15,7 @@ on:
 
 jobs:
   sil-optimizer:
-    runs-on: [self-hosted, windows]
+    runs-on: [self-hosted, Windows, X64]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

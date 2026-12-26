@@ -7,7 +7,7 @@ on:
 
 jobs:
   macro-expansion-tests:
-    runs-on: [self-hosted, windows]
+    runs-on: [self-hosted, Windows, X64]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -64,7 +64,7 @@ jobs:
         run: ctest --test-dir build -R '^e_macro_expansion_tests$' --output-on-failure
 
   eui-native-validation:
-    runs-on: [self-hosted, windows]
+    runs-on: [self-hosted, Windows, X64]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -131,7 +131,7 @@ jobs:
         run: ctest --test-dir build-eui-sanitized -R '^(e_ui_runtime_tests|e_ui_animation_tests)$' --output-on-failure
 
   clang-build-and-test:
-    runs-on: [self-hosted, windows]
+    runs-on: [self-hosted, Windows, X64]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
