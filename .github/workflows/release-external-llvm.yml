@@ -1,4 +1,4 @@
-name: Swan External LLVM Releases
+name: e External LLVM Releases
 
 on:
   push:
@@ -6,9 +6,9 @@ on:
     tags: ["v*"]
     paths:
       - "CMakeLists.txt"
-      - "tools/swanc.cpp"
-      - "src/**"
-      - "include/**"
+      - "elang/tools/elang.cpp"
+      - "elang/src/**"
+      - "elang/include/**"
       - "runtime/**"
       - "tests/**"
       - ".github/workflows/release-external-llvm.yml"
@@ -16,10 +16,10 @@ on:
   pull_request:
     paths:
       - "CMakeLists.txt"
-      - "tools/swanc.cpp"
+      - "elang/tools/elang.cpp"
       - ".github/workflows/release.yml"
-      - "src/**"
-      - "include/**"
+      - "elang/src/**"
+      - "elang/include/**"
       - "runtime/**"
       - "tests/**"
       - ".github/workflows/release-external-llvm.yml"
@@ -30,7 +30,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: swan-binary-release-${{ github.ref }}
+  group: e-binary-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -64,7 +64,7 @@ jobs:
           chmod +x llvm.sh
           sudo ./llvm.sh 20
           sudo apt-get install --yes clang-20 llvm-20-dev lld-20
-          echo "SWAN_LLVM_DIR=$(llvm-config-20 --cmakedir)" >> "$GITHUB_ENV"
+          echo "ELANG_LLVM_DIR=$(llvm-config-20 --cmakedir)" >> "$GITHUB_ENV"
 
       - name: Install macOS ARM LLVM
         if: matrix.name == 'macos-arm64'
@@ -73,20 +73,20 @@ jobs:
           echo "$(brew --prefix llvm@20)/bin" >> "$GITHUB_PATH"
           llvm_bin="$(brew --prefix llvm@20)/bin"
           export PATH="$llvm_bin:$PATH"
-          echo "SWAN_LLVM_DIR=$(llvm-config --cmakedir)" >> "$GITHUB_ENV"
+          echo "ELANG_LLVM_DIR=$(llvm-config --cmakedir)" >> "$GITHUB_ENV"
 
       - name: Configure
         shell: bash
         run: |
           version_args=()
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            version_args+=("-DSWAN_VERSION=${GITHUB_REF_NAME#v}")
+            version_args+=("-DELANG_VERSION=${GITHUB_REF_NAME#v}")
           fi
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX="$PWD/stage" \
             -DCMAKE_C_COMPILER="${{ matrix.c_compiler }}" -DCMAKE_CXX_COMPILER="${{ matrix.cxx_compiler }}" \
-            -DLLVM_DIR="$SWAN_LLVM_DIR" "${version_args[@]}"
+            -DLLVM_DIR="$ELANG_LLVM_DIR" "${version_args[@]}"
 
       - name: Build and test
         shell: bash
@@ -104,7 +104,7 @@ jobs:
           set -euo pipefail
           # Reject SDKs, headers, CMake metadata, tools, static/shared libraries,
           # import libraries, DLLs, and debug symbols from every platform package.
-          # Do not mistake Swan's own include/swanc/llvm wrapper headers for an LLVM SDK.
+          # Do not mistake e's own include/elang/llvm wrapper headers for an LLVM SDK.
           forbidden='^stage/(llvm[^/]*/|clang[^/]*/|include/(llvm|clang)/|lib/(llvm[^/]*/|cmake/(llvm|clang)/)|bin/(llvm|clang)[^/]*/)|(^|/)(lib)?LLVM[^/]*[.](dll|lib|a|so([.][^/]*)?|dylib|pdb|exp|ilk)$'
           if find stage -print | grep -Eiq "$forbidden"; then
             echo "LLVM/Clang component unexpectedly present in release package:" >&2
@@ -113,14 +113,14 @@ jobs:
           fi
           set -euo pipefail
           repo_root="$PWD"
-          test -d stage/share/swan/stdlib
-          test -x stage/bin/swanc
-          compgen -G "stage/lib/*swan_runtime*" >/dev/null || {
-            echo "Swan runtime library missing from release package" >&2
+          test -d stage/share/e/stdlib
+          test -x stage/bin/elang
+          compgen -G "stage/lib/*e_runtime*" >/dev/null || {
+            echo "e runtime library missing from release package" >&2
             exit 1
           }
-          compgen -G "stage/lib/*swan_ui_runtime*" >/dev/null || {
-            echo "SwanUI runtime library missing from release package" >&2
+          compgen -G "stage/lib/*e_ui_runtime*" >/dev/null || {
+            echo "eUI runtime library missing from release package" >&2
             exit 1
           }
           smoke_dir="$(mktemp -d)"
@@ -134,30 +134,30 @@ jobs:
           mv "$repo_root/stage" "$smoke_dir/package"
           mv "$repo_root/stdlib" "$repo_root/stdlib.release-smoke-hidden"
           stage_root="$smoke_dir/package"
-          cp "$repo_root/examples/std_sort.swan" "$smoke_dir/"
+          cp "$repo_root/examples/std_sort.e" "$smoke_dir/"
           cd "$smoke_dir"
           if [[ "$RUNNER_OS" == "Linux" ]]; then
-            export SWAN_CXX=clang++-20
+            export ELANG_CXX=clang++-20
             llvm_config="$(sed -n 's/^LLVM_CONFIG_EXECUTABLE:FILEPATH=//p' "$repo_root/build/CMakeCache.txt")"
             llvm_libdir="$("$llvm_config" --libdir)"
             export LD_LIBRARY_PATH="$llvm_libdir:${LD_LIBRARY_PATH:-}"
           fi
           if [[ "$RUNNER_OS" == "macOS" ]]; then
-            export SWAN_CXX=/usr/bin/clang++
+            export ELANG_CXX=/usr/bin/clang++
             llvm_config="$(sed -n 's/^LLVM_CONFIG_EXECUTABLE:FILEPATH=//p' "$repo_root/build/CMakeCache.txt")"
             llvm_libdir="$("$llvm_config" --libdir)"
             export DYLD_LIBRARY_PATH="$llvm_libdir:${DYLD_LIBRARY_PATH:-}"
           fi
           export PATH="$stage_root/bin:$PATH"
-          swanc --version
-          swanc std_sort.swan -o std_sort-program
+          elang --version
+          elang std_sort.e -o std_sort-program
           ./std_sort-program
-          swanc -c std_sort.swan -o std_sort.o
+          elang -c std_sort.e -o std_sort.o
           test -s std_sort.o
       - name: Create platform archive
         shell: bash
         run: |
-          archive="swan-${{ matrix.name }}.tar.gz"
+          archive="e-${{ matrix.name }}.tar.gz"
           tar -C stage -czf "$archive" .
           sha256sum "$archive" > "$archive.sha256"
           mkdir -p dist
@@ -165,7 +165,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: swan-${{ matrix.name }}
+          name: e-${{ matrix.name }}
           path: dist/*
           if-no-files-found: error
 
@@ -178,28 +178,28 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: release-assets
-          pattern: swan-*
+          pattern: e-*
           merge-multiple: true
       - name: Generate combined checksums
         run: |
           cd release-assets
-          sha256sum swan-*.tar.gz > SHA256SUMS.txt
+          sha256sum e-*.tar.gz > SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          name: Swan 1.0.0
+          name: e 1.0.0
           generate_release_notes: true
           body: |
-            ## Swan compiler binaries
+            ## e compiler binaries
 
-            This release contains the `swanc` compiler, `swan-lex`, Swan runtime libraries, and standard library for:
+            This release contains the `elang` compiler, `elang-lex`, e runtime libraries, and standard library for:
 
             - Linux x86_64 (`.tar.gz`)
             - macOS Apple Silicon arm64 (`.tar.gz`)
 
-            LLVM 20 must be installed separately and available to the dynamic loader. The archives contain the Swan runtime libraries and standard library, but do not bundle LLVM libraries or LLVM tools.
+            LLVM 20 must be installed separately and available to the dynamic loader. The archives contain the e runtime libraries and standard library, but do not bundle LLVM libraries or LLVM tools.
 
             **Platform requirements:** install LLVM 20 on the target machine. Native executable linking also requires the host platform C++ toolchain and system SDK/libraries: Xcode Command Line Tools on macOS, or a compatible C++ linker driver and system development libraries on Linux.
 
-            Linux and macOS Apple Silicon packages are `.tar.gz` archives containing `bin/swanc` and their supporting Swan files. LLVM binaries and shared libraries are not included. Each archive includes a SHA-256 checksum file. `SHA256SUMS.txt` contains checksums for all currently supported platform archives.
+            Linux and macOS Apple Silicon packages are `.tar.gz` archives containing `bin/elang` and their supporting e files. LLVM binaries and shared libraries are not included. Each archive includes a SHA-256 checksum file. `SHA256SUMS.txt` contains checksums for all currently supported platform archives.
           files: |
             release-assets/*

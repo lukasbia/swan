@@ -5,8 +5,8 @@ on:
     branches: ["**"]
     paths:
       - "elang/src/SIL.cpp"
-      - "elang/include/swanc/sil/**"
-      - "elang/include/swanc/pipeline/Stage.hpp"
+      - "elang/include/elang/sil/**"
+      - "elang/include/elang/pipeline/Stage.hpp"
       - "elang/src/PipelineStage.cpp"
       - "tests/sil_optimizer_tests.cpp"
       - "CMakeLists.txt"
@@ -56,7 +56,7 @@ jobs:
           -DLLVM_DIR="$env:LLVM_DIR"
 
       - name: Build e SIL optimizer and tests
-        run: cmake --build build-sil --target swan_sil_optimizer_tests --parallel 2
+        run: cmake --build build-sil --target e_sil_optimizer_tests --parallel 2
 
       - name: Run e SIL optimizer tests
-        run: ctest --test-dir build-sil -R '^swan_sil_optimizer_tests$' --output-on-failure
+        run: ctest --test-dir build-sil -R '^e_sil_optimizer_tests$' --output-on-failure
