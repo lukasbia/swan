@@ -11,15 +11,6 @@ on:
       - "tests/sil_optimizer_tests.cpp"
       - "CMakeLists.txt"
       - ".github/workflows/sil-optimizer.yml"
-  pull_request:
-    paths:
-      - "elang/src/SIL.cpp"
-      - "elang/include/swanc/sil/**"
-      - "elang/include/swanc/pipeline/Stage.hpp"
-      - "elang/src/PipelineStage.cpp"
-      - "tests/sil_optimizer_tests.cpp"
-      - "CMakeLists.txt"
-      - ".github/workflows/sil-optimizer.yml"
   workflow_dispatch:
 
 jobs:
