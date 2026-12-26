@@ -100,7 +100,7 @@ target_include_directories(swanc_lexer PUBLIC
 )
 target_compile_options(swanc_lexer PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(swan_macro_expansion src/MacroExpansion.cpp)
+add_library(swan_macro_expansion elang/src/MacroExpansion.cpp)
 target_include_directories(swan_macro_expansion PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -108,7 +108,7 @@ target_include_directories(swan_macro_expansion PUBLIC
 target_link_libraries(swan_macro_expansion PUBLIC swanc_lexer)
 target_compile_options(swan_macro_expansion PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(swanc_parser src/Parser.cpp)
+add_library(swanc_parser elang/src/Parser.cpp)
 target_include_directories(swanc_parser PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -116,7 +116,7 @@ target_include_directories(swanc_parser PUBLIC
 target_link_libraries(swanc_parser PUBLIC swanc_lexer)
 target_compile_options(swanc_parser PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(swanc_semantic src/SemanticAnalyzer.cpp src/TraitResolution.cpp)
+add_library(swanc_semantic elang/src/SemanticAnalyzer.cpp elang/src/TraitResolution.cpp)
 target_include_directories(swanc_semantic PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -137,7 +137,7 @@ target_link_libraries(swanc_ir PUBLIC swanc_semantic)
 
 target_compile_options(swanc_ir PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(swanc_optimizer src/Optimizer.cpp)
+add_library(swanc_optimizer elang/src/Optimizer.cpp)
 target_include_directories(swanc_optimizer PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
@@ -152,7 +152,7 @@ target_link_libraries(swanc_ir_optimizer_tests PRIVATE swanc_optimizer)
 target_compile_options(swanc_ir_optimizer_tests PRIVATE -UNDEBUG)
 add_test(NAME swanc_ir_optimizer_tests COMMAND swanc_ir_optimizer_tests)
 
-add_library(swanc_compiler src/Compiler.cpp)
+add_library(swanc_compiler elang/src/Compiler.cpp)
 target_include_directories(swanc_compiler PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
