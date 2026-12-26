@@ -8,7 +8,7 @@
 extern "C" {
 #endif
 
-/* Swan's packed event stream is a byte-contiguous sequence with no alignment
+/* e's packed event stream is a byte-contiguous sequence with no alignment
  * padding. Multi-byte integers are encoded little-endian.
  *
  * EMPTY:  [tag]
@@ -18,53 +18,53 @@ extern "C" {
  * TICK:   [tag][u32 tick]
  * QUIT:   [tag]
  */
-typedef enum SwanEventTag {
+typedef enum eEventTag {
     SWAN_EVENT_EMPTY = 0,
     SWAN_EVENT_WORD = 1,
     SWAN_EVENT_MOVE = 2,
     SWAN_EVENT_SAY = 3,
     SWAN_EVENT_TICK = 4,
     SWAN_EVENT_QUIT = 5
-} SwanEventTag;
+} eEventTag;
 
-typedef struct SwanEventLog {
+typedef struct eEventLog {
     uint8_t *data;
     size_t size;
     size_t capacity;
-} SwanEventLog;
+} eEventLog;
 
-typedef struct SwanEventView {
-    SwanEventTag tag;
+typedef struct eEventView {
+    eEventTag tag;
     uint32_t id;
     int32_t x;
     int32_t y;
     uint32_t tick;
     const uint8_t *text;
     uint8_t text_length;
-} SwanEventView;
+} eEventView;
 
-typedef struct SwanEventIterator {
+typedef struct eEventIterator {
     const uint8_t *data;
     size_t size;
     size_t offset;
-} SwanEventIterator;
+} eEventIterator;
 
 /* The caller owns storage and must keep it alive for the log's lifetime.
  * Append returns 0 on success and -1 for invalid input or insufficient space. */
-void swan_event_log_init(SwanEventLog *log, uint8_t *storage, size_t capacity);
-void swan_event_log_clear(SwanEventLog *log);
-int swan_event_log_append_empty(SwanEventLog *log);
-int swan_event_log_append_word(SwanEventLog *log, uint32_t id,
+void e_event_log_init(eEventLog *log, uint8_t *storage, size_t capacity);
+void e_event_log_clear(eEventLog *log);
+int e_event_log_append_empty(eEventLog *log);
+int e_event_log_append_word(eEventLog *log, uint32_t id,
                                const char *text, size_t length);
-int swan_event_log_append_move(SwanEventLog *log, int32_t x, int32_t y);
-int swan_event_log_append_say(SwanEventLog *log, const char *text, size_t length);
-int swan_event_log_append_tick(SwanEventLog *log, uint32_t tick);
-int swan_event_log_append_quit(SwanEventLog *log);
+int e_event_log_append_move(eEventLog *log, int32_t x, int32_t y);
+int e_event_log_append_say(eEventLog *log, const char *text, size_t length);
+int e_event_log_append_tick(eEventLog *log, uint32_t tick);
+int e_event_log_append_quit(eEventLog *log);
 
-void swan_event_iterator_init(SwanEventIterator *iterator, const uint8_t *data,
+void e_event_iterator_init(eEventIterator *iterator, const uint8_t *data,
                               size_t size);
 /* Returns 1 for an event, 0 at end, and -1 for a malformed/truncated stream. */
-int swan_event_iterator_next(SwanEventIterator *iterator, SwanEventView *event);
+int e_event_iterator_next(eEventIterator *iterator, eEventView *event);
 
 #ifdef __cplusplus
 }

@@ -1,20 +1,20 @@
-#include "swanc/pipeline/Stages.hpp"
-#include "swanc/pipeline/PipelinePlan.hpp"
-#include "swanc/cmm/SourcePipeline.hpp"
-#include "swanc/cmm/CMM.hpp"
-#include "swanc/hir/HIR.hpp"
-#include "swanc/semantic/SemanticAnalyzer.hpp"
-#include "swanc/thir/THIR.hpp"
+#include "elang/pipeline/Stages.hpp"
+#include "elang/pipeline/PipelinePlan.hpp"
+#include "elang/cmm/SourcePipeline.hpp"
+#include "elang/cmm/CMM.hpp"
+#include "elang/hir/HIR.hpp"
+#include "elang/semantic/SemanticAnalyzer.hpp"
+#include "elang/thir/THIR.hpp"
 #include <algorithm>
 #include <cassert>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
-#include "swanc/driver/PassManager.hpp"
+#include "elang/driver/PassManager.hpp"
 
 int main() {
-    using namespace swanc;
+    using namespace elang;
 
     assert(pipeline::TargetPipeline.size() == 27);
     assert(pipeline::targetOptimizationPassBudget() == 250);
@@ -1253,7 +1253,7 @@ let value = "ok"
     stringFoldVariable->expression->value = "+";
     stringFoldVariable->expression->left = std::make_unique<ast::Expr>();
     stringFoldVariable->expression->left->kind = ast::Expr::Kind::String;
-    stringFoldVariable->expression->left->value = "swan";
+    stringFoldVariable->expression->left->value = "e";
     stringFoldVariable->expression->right = std::make_unique<ast::Expr>();
     stringFoldVariable->expression->right->kind = ast::Expr::Kind::String;
     stringFoldVariable->expression->right->value = "ui";
@@ -1267,10 +1267,10 @@ let value = "ok"
     stringEqualityVariable->expression->value = "==";
     stringEqualityVariable->expression->left = std::make_unique<ast::Expr>();
     stringEqualityVariable->expression->left->kind = ast::Expr::Kind::String;
-    stringEqualityVariable->expression->left->value = "swan";
+    stringEqualityVariable->expression->left->value = "e";
     stringEqualityVariable->expression->right = std::make_unique<ast::Expr>();
     stringEqualityVariable->expression->right->kind = ast::Expr::Kind::String;
-    stringEqualityVariable->expression->right->value = "swan";
+    stringEqualityVariable->expression->right->value = "e";
     stringFoldProgram.statements.push_back(std::move(stringEqualityVariable));
     auto stringAliasVariable = std::make_unique<ast::Stmt>();
     stringAliasVariable->kind = ast::Stmt::Kind::Variable;
@@ -1308,13 +1308,13 @@ let value = "ok"
         stringFoldProgram, stringFoldTHIR.module).empty());
     assert(stringFoldProgram.statements.front()->expression->kind ==
            ast::Expr::Kind::String);
-    assert(stringFoldProgram.statements.front()->expression->value == "swanui");
+    assert(stringFoldProgram.statements.front()->expression->value == "eui");
     assert(stringFoldProgram.statements[1]->expression->kind ==
            ast::Expr::Kind::Boolean);
     assert(stringFoldProgram.statements[1]->expression->value == "true");
     assert(stringFoldProgram.statements.back()->expression->kind ==
            ast::Expr::Kind::String);
-    assert(stringFoldProgram.statements.back()->expression->value == "swanui!");
+    assert(stringFoldProgram.statements.back()->expression->value == "eui!");
 
     auto immutableAnswer = std::make_unique<ast::Stmt>();
     immutableAnswer->kind = ast::Stmt::Kind::Variable;

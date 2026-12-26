@@ -1,9 +1,9 @@
-#include "swanc/frontend/ModuleResolver.hpp"
+#include "elang/frontend/ModuleResolver.hpp"
 
 #include <cassert>
 #include <string>
 
-using namespace swanc;
+using namespace elang;
 
 static ast::Program programWithImports(
     std::initializer_list<std::string> imports
@@ -22,28 +22,28 @@ static ast::Program programWithImports(
 
 int main() {
     frontend::SourceManager sources;
-    const auto appSource = sources.addSource("app.swan", "");
-    const auto mathSource = sources.addSource("math.swan", "");
-    const auto vectorSource = sources.addSource("math/vector.swan", "");
+    const auto appSource = sources.addSource("app.e", "");
+    const auto mathSource = sources.addSource("math.e", "");
+    const auto vectorSource = sources.addSource("math/vector.e", "");
 
     frontend::ModuleResolver resolver(sources);
     const auto vector = resolver.addModule(
-        "math\\vector.swan", vectorSource, ast::Program{}
+        "math\\vector.e", vectorSource, ast::Program{}
     );
     const auto mathProgram = programWithImports({"math/vector"});
-    const auto math = resolver.addModule("math.swan", mathSource, mathProgram);
-    const auto appProgram = programWithImports({"math.swan"});
+    const auto math = resolver.addModule("math.e", mathSource, mathProgram);
+    const auto appProgram = programWithImports({"math.e"});
     const auto app = resolver.addModule("app", appSource, appProgram);
 
     assert(vector != 0 && math != 0 && app != 0);
     assert(resolver.moduleCount() == 3);
     assert(resolver.findModule("./math") != nullptr);
-    assert(resolver.findModule("math.swan")->id == math);
+    assert(resolver.findModule("math.e")->id == math);
     assert(resolver.getModule(0) == nullptr);
     assert(resolver.getModule(999) == nullptr);
     assert(resolver.addModule("app", appSource, ast::Program{}) == 0);
 
-    const auto resolved = resolver.resolve("app.swan");
+    const auto resolved = resolver.resolve("app.e");
     assert(resolved.ok);
     assert(resolved.diagnostics.empty());
     assert(resolved.dependencyOrder.size() == 3);
@@ -72,7 +72,7 @@ int main() {
     assert(cycle.diagnostics[0].find("a -> b -> a") != std::string::npos);
 
     frontend::ModuleResolver duplicateImportResolver(sources);
-    const auto duplicateProgram = programWithImports({"math", "math.swan"});
+    const auto duplicateProgram = programWithImports({"math", "math.e"});
     duplicateImportResolver.addModule("app", appSource, duplicateProgram);
     duplicateImportResolver.addModule("math", mathSource, ast::Program{});
     const auto duplicate = duplicateImportResolver.resolve("app");

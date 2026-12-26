@@ -1,5 +1,5 @@
-#include "swanc/llvm/LLVMIR.hpp"
-#include "swanc/pipeline/Stages.hpp"
+#include "elang/llvm/LLVMIR.hpp"
+#include "elang/pipeline/Stages.hpp"
 #include <algorithm>
 #include <cassert>
 #include <filesystem>
@@ -9,7 +9,7 @@
 #include <llvm/IR/Constants.h>
 
 int main() {
-    using namespace swanc;
+    using namespace elang;
     ir::Module source;
     source.name = "llvm.ir.test";
 
@@ -208,20 +208,20 @@ int main() {
             const auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
             if (!call || !call->getCalledFunction()) continue;
             const auto name = call->getCalledFunction()->getName();
-            sawGeneratedEnter |= name == "swan_runtime_generated_enter";
-            sawGeneratedLeave |= name == "swan_runtime_generated_leave";
-            sawGeneratedSafepoint |= name == "swan_runtime_generated_safepoint";
-            sawGeneratedStepCharge |= name == "swan_runtime_generated_consume_steps";
+            sawGeneratedEnter |= name == "e_runtime_generated_enter";
+            sawGeneratedLeave |= name == "e_runtime_generated_leave";
+            sawGeneratedSafepoint |= name == "e_runtime_generated_safepoint";
+            sawGeneratedStepCharge |= name == "e_runtime_generated_consume_steps";
         }
     }
     assert(sawGeneratedEnter && sawGeneratedLeave);
     assert(sawGeneratedSafepoint && sawGeneratedStepCharge);
 
     ir::Module entryModule;
-    entryModule.imports.push_back("swanui");
+    entryModule.imports.push_back("eui");
     ir::Function entryMain;
     entryMain.name = "main";
-    entryMain.sourceFile = "llvm-entry.swan";
+    entryMain.sourceFile = "llvm-entry.e";
     entryMain.returnType = {ir::TypeKind::Void, "void"};
     ir::BasicBlock entryMainBlock;
     entryMainBlock.id = 1;
@@ -243,12 +243,12 @@ int main() {
             if (!call || !call->getCalledFunction()) continue;
             const auto name = call->getCalledFunction()->getName();
             sawCapabilityAwareMainContext |=
-                name == "swan_runtime_generated_main_enter_with_capabilities";
-            sawDefaultMainCleanup |= name == "swan_runtime_generated_main_leave";
-            if (name == "swan_runtime_generated_enter" && call->arg_size() == 5)
+                name == "e_runtime_generated_main_enter_with_capabilities";
+            sawDefaultMainCleanup |= name == "e_runtime_generated_main_leave";
+            if (name == "e_runtime_generated_enter" && call->arg_size() == 5)
                 sawSourceFilename |=
                     !llvm::isa<llvm::ConstantPointerNull>(call->getArgOperand(2));
-            if (name == "swan_runtime_generated_main_enter_with_capabilities" &&
+            if (name == "e_runtime_generated_main_enter_with_capabilities" &&
                 call->arg_size() == 1) {
                 const auto* capabilityMask =
                     llvm::dyn_cast<llvm::ConstantInt>(call->getArgOperand(0));
@@ -271,7 +271,7 @@ int main() {
             const auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
             if (!call || !call->getCalledFunction() ||
                 call->getCalledFunction()->getName() !=
-                    "swan_runtime_generated_main_enter_with_capabilities" ||
+                    "e_runtime_generated_main_enter_with_capabilities" ||
                 call->arg_size() != 1) continue;
             const auto* mask = llvm::dyn_cast<llvm::ConstantInt>(call->getArgOperand(0));
             sawZeroCapabilityMask |= mask && mask->isZero();
@@ -327,9 +327,9 @@ int main() {
     std::cerr << "llvm-ir-test: builtin generation\n";
     auto builtinGenerated = llvm_backend::IRGenerator{}.generate(builtinSource);
     assert(builtinGenerated.ok());
-    assert(builtinGenerated.module->getFunction("__swan_print"));
-    assert(!builtinGenerated.module->getFunction("__swan_panic"));
-    auto* panicFunction = builtinGenerated.module->getFunction("__swan_panic_at");
+    assert(builtinGenerated.module->getFunction("__e_print"));
+    assert(!builtinGenerated.module->getFunction("__e_panic"));
+    auto* panicFunction = builtinGenerated.module->getFunction("__e_panic_at");
     assert(panicFunction && !panicFunction->hasFnAttribute(llvm::Attribute::NoReturn));
     assert(panicFunction->arg_size() == 3);
     bool sawSourceAwarePanicCall = false;
@@ -346,7 +346,7 @@ int main() {
     }
     assert(sawSourceAwarePanicCall);
     auto* updateLocationFunction =
-        builtinGenerated.module->getFunction("swan_runtime_generated_update_frame_location");
+        builtinGenerated.module->getFunction("e_runtime_generated_update_frame_location");
     assert(updateLocationFunction && updateLocationFunction->arg_size() == 4);
     bool sawInstructionSourceLocation = false;
     for (const auto& block : *builtinGenerated.module->getFunction("main")) {
@@ -364,7 +364,7 @@ int main() {
     assert(sawInstructionSourceLocation);
     assert(builtinGenerated.module->getFunction("main")->getReturnType()->isIntegerTy(32));
     auto* builtinLoweredMain = builtinGenerated.module->getFunction("main");
-    assert(builtinLoweredMain->getEntryBlock().getName() == "swan.runtime.entry");
+    assert(builtinLoweredMain->getEntryBlock().getName() == "e.runtime.entry");
     assert(builtinLoweredMain->getEntryBlock().getTerminator()->getOpcode()
            == llvm::Instruction::Br);
     bool builtinMainHasReturn = false;
@@ -450,7 +450,7 @@ int main() {
     for (const auto& diagnostic : arrayGenerated.diagnostics)
         std::cerr << diagnostic.message << '\n';
     assert(arrayGenerated.ok());
-    assert(arrayGenerated.module->getFunction("__swan_array_new"));
+    assert(arrayGenerated.module->getFunction("__e_array_new"));
     auto* heapArrayLLVMFunction = arrayGenerated.module->getFunction("main");
     assert(heapArrayLLVMFunction);
     std::size_t heapArrayLengthLoads = 0;
@@ -528,7 +528,7 @@ int main() {
     stackArraySource.functions.push_back(stackArrayFunction);
     auto stackArrayGenerated = llvm_backend::IRGenerator{}.generate(stackArraySource);
     assert(stackArrayGenerated.ok());
-    assert(!stackArrayGenerated.module->getFunction("__swan_array_new"));
+    assert(!stackArrayGenerated.module->getFunction("__e_array_new"));
     auto* stackArrayLLVMFunction = stackArrayGenerated.module->getFunction("stack_array");
     assert(stackArrayLLVMFunction);
     bool hasStackArrayHeader = false;
@@ -615,16 +615,16 @@ int main() {
         call.symbol = symbol;
         storedStackArrayEntry.instructions.push_back(call);
     };
-    addOwnershipRuntime(31, "__swan_retain", 4);
-    addOwnershipRuntime(32, "__swan_release", 4);
-    addOwnershipRuntime(32, "__swan_release", 5);
+    addOwnershipRuntime(31, "__e_retain", 4);
+    addOwnershipRuntime(32, "__e_release", 4);
+    addOwnershipRuntime(32, "__e_release", 5);
     storedStackArrayEntry.terminator.kind = ir::Terminator::Kind::Return;
     storedStackArrayEntry.terminator.value = 7;
     storedStackArrayFunction.blocks.push_back(storedStackArrayEntry);
     storedStackArraySource.functions.push_back(storedStackArrayFunction);
     for (const auto& runtime : {
-        std::pair<ir::SymbolId, const char*>{31, "__swan_retain"},
-        std::pair<ir::SymbolId, const char*>{32, "__swan_release"}}) {
+        std::pair<ir::SymbolId, const char*>{31, "__e_retain"},
+        std::pair<ir::SymbolId, const char*>{32, "__e_release"}}) {
         ir::Function declaration;
         declaration.symbol = runtime.first;
         declaration.name = runtime.second;
@@ -637,7 +637,7 @@ int main() {
     auto storedStackArrayGenerated =
         llvm_backend::IRGenerator{}.generate(storedStackArraySource);
     assert(storedStackArrayGenerated.ok());
-    assert(!storedStackArrayGenerated.module->getFunction("__swan_array_new"));
+    assert(!storedStackArrayGenerated.module->getFunction("__e_array_new"));
     auto* storedStackLLVMFunction =
         storedStackArrayGenerated.module->getFunction("stored_stack_array");
     assert(storedStackLLVMFunction);
@@ -645,20 +645,20 @@ int main() {
         for (const auto& instruction : block) {
             const auto* call = llvm::dyn_cast<llvm::CallBase>(&instruction);
             if (!call || !call->getCalledFunction()) continue;
-            assert(call->getCalledFunction()->getName() != "__swan_retain");
-            assert(call->getCalledFunction()->getName() != "__swan_release");
+            assert(call->getCalledFunction()->getName() != "__e_retain");
+            assert(call->getCalledFunction()->getName() != "__e_release");
         }
     }
 
     // Primitive array construction, reads, and writes are lowered inline.
     // They must not introduce per-element runtime calls or temporary copy APIs.
-    assert(!arrayGenerated.module->getFunction("__swan_array_element_ptr"));
-    assert(!arrayGenerated.module->getFunction("__swan_array_get"));
-    assert(!arrayGenerated.module->getFunction("__swan_array_set"));
+    assert(!arrayGenerated.module->getFunction("__e_array_element_ptr"));
+    assert(!arrayGenerated.module->getFunction("__e_array_get"));
+    assert(!arrayGenerated.module->getFunction("__e_array_set"));
     assert(arrayGenerated.module->getFunction("llvm.trap"));
-    assert(arrayGenerated.module->getFunction("__swan_iterator_begin"));
-    assert(arrayGenerated.module->getFunction("__swan_iterator_has_next"));
-    assert(arrayGenerated.module->getFunction("__swan_iterator_next"));
+    assert(arrayGenerated.module->getFunction("__e_iterator_begin"));
+    assert(arrayGenerated.module->getFunction("__e_iterator_has_next"));
+    assert(arrayGenerated.module->getFunction("__e_iterator_next"));
 
     ir::Instruction stringElement;
     stringElement.opcode = ir::Opcode::Constant;
@@ -693,10 +693,10 @@ int main() {
     std::cerr << "llvm-ir-test: pointer array generation\n";
     auto pointerArrayGenerated = llvm_backend::IRGenerator{}.generate(arraySource);
     assert(pointerArrayGenerated.ok());
-    assert(pointerArrayGenerated.module->getFunction("__swan_retain"));
-    assert(pointerArrayGenerated.module->getFunction("__swan_release"));
-    assert(pointerArrayGenerated.module->getFunction("__swan_array_length"));
-    assert(pointerArrayGenerated.module->getFunction("__swan_string_length"));
+    assert(pointerArrayGenerated.module->getFunction("__e_retain"));
+    assert(pointerArrayGenerated.module->getFunction("__e_release"));
+    assert(pointerArrayGenerated.module->getFunction("__e_array_length"));
+    assert(pointerArrayGenerated.module->getFunction("__e_string_length"));
 
     ir::Module indirectSource;
     semantic::SymbolInfo targetSymbol;
@@ -789,7 +789,7 @@ int main() {
     leftString.opcode = ir::Opcode::Constant;
     leftString.result = 1;
     leftString.type = {ir::TypeKind::String, "string"};
-    leftString.text = "swan";
+    leftString.text = "e";
     stringEntry.instructions.push_back(leftString);
     ir::Instruction rightString;
     rightString.opcode = ir::Opcode::Constant;
@@ -818,8 +818,8 @@ int main() {
 
     auto stringGenerated = llvm_backend::IRGenerator{}.generate(stringSource);
     assert(stringGenerated.ok());
-    assert(stringGenerated.module->getFunction("__swan_string_concat"));
-    assert(stringGenerated.module->getFunction("__swan_string_compare"));
+    assert(stringGenerated.module->getFunction("__e_string_concat"));
+    assert(stringGenerated.module->getFunction("__e_string_compare"));
 
     std::cerr << "llvm-ir-test: staged generation and backend\n";
     llvm_backend::LLVMModuleResult staged;
@@ -834,13 +834,13 @@ int main() {
     assert(llvm_backend::TargetCodeGenerator::run(staged, object).ready());
     assert(object.ok());
     assert(!object.targetTriple.empty());
-    const auto objectPath = std::filesystem::temp_directory_path() / "swan-llvm-backend-test.o";
+    const auto objectPath = std::filesystem::temp_directory_path() / "e-llvm-backend-test.o";
     std::cerr << "llvm-ir-test: emit object\n";
     assert(emitter::Emitter::run(object, objectPath.string()).ready());
     assert(std::filesystem::file_size(objectPath) == object.bytes.size());
     std::filesystem::remove(objectPath);
 
-    const auto irPath = std::filesystem::temp_directory_path() / "swan-llvm-backend-test.ll";
+    const auto irPath = std::filesystem::temp_directory_path() / "e-llvm-backend-test.ll";
     assert(emitter::Emitter::run(staged, irPath.string()).ready());
     assert(std::filesystem::file_size(irPath) > 0);
     std::filesystem::remove(irPath);
@@ -913,8 +913,8 @@ int main() {
     auto asyncGenerated = llvm_backend::IRGenerator{}.generate(asyncSource);
     assert(asyncGenerated.ok());
     assert(asyncGenerated.module->getFunction("async_value")->getReturnType()->isPointerTy());
-    assert(asyncGenerated.module->getFunction("__swan_task_new"));
-    assert(asyncGenerated.module->getFunction("__swan_task_get"));
+    assert(asyncGenerated.module->getFunction("__e_task_new"));
+    assert(asyncGenerated.module->getFunction("__e_task_get"));
 
     ir::Module payloadEnumSource;
     ir::TypeDeclaration maybeType;
@@ -971,8 +971,8 @@ int main() {
     payloadEnumSource.functions.push_back(makeSome);
     auto payloadEnumGenerated = llvm_backend::IRGenerator{}.generate(payloadEnumSource);
     assert(payloadEnumGenerated.ok());
-    assert(payloadEnumGenerated.module->getFunction("__swan_enum_new"));
-    assert(payloadEnumGenerated.module->getFunction("__swan_enum_equal"));
+    assert(payloadEnumGenerated.module->getFunction("__e_enum_new"));
+    assert(payloadEnumGenerated.module->getFunction("__e_enum_equal"));
 
     ir::Module overloadSource;
     ir::Function integerOverload;

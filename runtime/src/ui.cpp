@@ -1,5 +1,5 @@
-#include "swan/ui.h"
-#include "swan/runtime.h"
+#include "e/ui.h"
+#include "e/runtime.h"
 
 #include <algorithm>
 #include <cmath>
@@ -16,10 +16,10 @@
 
 namespace {
 struct View {
-    swan_ui_handle id{};
+    e_ui_handle id{};
     int kind{SWAN_UI_VIEW};
-    std::vector<swan_ui_handle> children;
-    std::vector<swan_ui_handle> navigationPages;
+    std::vector<e_ui_handle> children;
+    std::vector<e_ui_handle> navigationPages;
     std::string text;
     std::string placeholder;
     std::string accessibilityLabel, accessibilityHint, accessibilityRole;
@@ -41,38 +41,38 @@ struct View {
     std::vector<float> pathPoints;
     float value{}, minimum{}, maximum{1.0f};
     bool toggled{};
-    swan_ui_handle state{};
-    swan_ui_handle textState{};
+    e_ui_handle state{};
+    e_ui_handle textState{};
 };
 struct Context {
     std::thread::id owner{std::this_thread::get_id()};
-    swan_ui_handle next{1};
-    swan_ui_handle nextState{1};
-    swan_ui_handle nextTextState{1};
-    swan_ui_handle root{};
-    swan_ui_handle sheet{};
-    std::unordered_map<swan_ui_handle, View> views;
-    std::unordered_map<swan_ui_handle, double> states;
-    std::unordered_map<swan_ui_handle, std::string> textStates;
-    std::vector<swan_ui_command> commands;
-    swan_ui_frame frame{};
+    e_ui_handle next{1};
+    e_ui_handle nextState{1};
+    e_ui_handle nextTextState{1};
+    e_ui_handle root{};
+    e_ui_handle sheet{};
+    std::unordered_map<e_ui_handle, View> views;
+    std::unordered_map<e_ui_handle, double> states;
+    std::unordered_map<e_ui_handle, std::string> textStates;
+    std::vector<e_ui_command> commands;
+    e_ui_frame frame{};
     std::deque<std::string> commandText;
-    swan_ui_handle focused{};
-    swan_ui_handle pressed{};
+    e_ui_handle focused{};
+    e_ui_handle pressed{};
     bool pointerActive{};
 };
-std::unordered_map<swan_ui_handle, std::unique_ptr<Context>> contexts;
+std::unordered_map<e_ui_handle, std::unique_ptr<Context>> contexts;
 std::mutex contextsMutex;
-swan_ui_handle nextContext{1};
+e_ui_handle nextContext{1};
 
 bool uiCapabilityAllowed() {
-    SwanRuntimeContext* runtimeContext = swan_runtime_current();
+    eRuntimeContext* runtimeContext = e_runtime_current();
     return !runtimeContext ||
-        swan_runtime_require_capability(runtimeContext, SWAN_CAPABILITY_UI);
+        e_runtime_require_capability(runtimeContext, SWAN_CAPABILITY_UI);
 }
 
 void destroyUiContext(void* userData) {
-    auto* id = static_cast<swan_ui_handle*>(userData);
+    auto* id = static_cast<e_ui_handle*>(userData);
     if (!id) return;
     {
         std::lock_guard<std::mutex> lock(contextsMutex);
@@ -81,7 +81,7 @@ void destroyUiContext(void* userData) {
     delete id;
 }
 
-Context *get(swan_ui_handle id) {
+Context *get(e_ui_handle id) {
     if (!uiCapabilityAllowed()) return nullptr;
     std::lock_guard<std::mutex> lock(contextsMutex);
     auto it = contexts.find(id);
@@ -89,7 +89,7 @@ Context *get(swan_ui_handle id) {
         return nullptr;
     return it->second.get();
 }
-View *view(Context *c, swan_ui_handle id) {
+View *view(Context *c, e_ui_handle id) {
     if (!c) return nullptr;
     auto it = c->views.find(id);
     return it == c->views.end() ? nullptr : &it->second;
@@ -165,7 +165,7 @@ void measureAndLayout(Context *c, View &v, float x, float y, float width, float 
     if(scrolling) v.scrollY=std::max(0.0f,std::min(v.scrollY,std::max(0.0f,v.contentHeight-ih)));
 }
 void append(Context *c, const View &v, int kind, uint32_t color, float clipX, float clipY, float clipW, float clipH, const std::string *text=nullptr, int64_t image=0, uint32_t secondaryColor=0) {
-    swan_ui_command cmd{};
+    e_ui_command cmd{};
     cmd.kind=kind; cmd.view=v.id; cmd.x=v.x; cmd.y=v.y; cmd.width=v.width; cmd.height=v.height;
     cmd.color=color; cmd.font_size=v.fontSize; cmd.image_id=image; cmd.secondary_color=secondaryColor;
     cmd.clip_x=clipX; cmd.clip_y=clipY; cmd.clip_width=clipW; cmd.clip_height=clipH;
@@ -216,7 +216,7 @@ void render(Context *c, const View &v, float clipX, float clipY, float clipW, fl
         edge(x2,y2,x1,y2); edge(x1,y2,x1,y1);
     }
 }
-void collectFocusable(Context *c, View &v, std::vector<swan_ui_handle> &out) {
+void collectFocusable(Context *c, View &v, std::vector<e_ui_handle> &out) {
     if (!v.visible) return;
     if ((v.kind==SWAN_UI_TEXT_FIELD || v.kind==SWAN_UI_TOGGLE || v.kind==SWAN_UI_SLIDER) ||
         ((v.kind==SWAN_UI_BUTTON || v.kind==SWAN_UI_MENU) && v.action!=0)) out.push_back(v.id);
@@ -229,7 +229,7 @@ int64_t activateFocused(Context *c) {
     View *target=c?view(c,c->focused):nullptr;
     View *active=c?view(c,c->sheet?c->sheet:c->root):nullptr;
     if (!target || !active || !target->visible) return 0;
-    std::vector<swan_ui_handle> focusable;
+    std::vector<e_ui_handle> focusable;
     collectFocusable(c,*active,focusable);
     if (std::find(focusable.begin(),focusable.end(),target->id)==focusable.end()) return 0;
     if (target->kind==SWAN_UI_TOGGLE) { target->toggled=!target->toggled; if(target->state) c->states[target->state]=target->toggled?1.0:0.0; }
@@ -260,9 +260,9 @@ View *hit(Context *c, View &v,float x,float y,
 }
 }
 extern "C" {
-swan_ui_handle swan_ui_create(void) {
+e_ui_handle e_ui_create(void) {
     if (!uiCapabilityAllowed()) return 0;
-    swan_ui_handle id{};
+    e_ui_handle id{};
     try {
         auto context = std::make_unique<Context>();
         std::lock_guard<std::mutex> lock(contextsMutex);
@@ -274,10 +274,10 @@ swan_ui_handle swan_ui_create(void) {
     }
     // Tie the UI tree to the active runtime run. Runtime teardown invokes
     // this callback after registered execution tasks have drained.
-    if (SwanRuntimeContext* runtimeContext = swan_runtime_current()) {
-        auto* cleanupId = new (std::nothrow) swan_ui_handle(id);
+    if (eRuntimeContext* runtimeContext = e_runtime_current()) {
+        auto* cleanupId = new (std::nothrow) e_ui_handle(id);
         if (!cleanupId ||
-            !swan_runtime_add_cleanup(runtimeContext, destroyUiContext, cleanupId)) {
+            !e_runtime_add_cleanup(runtimeContext, destroyUiContext, cleanupId)) {
             delete cleanupId;
             std::lock_guard<std::mutex> lock(contextsMutex);
             contexts.erase(id);
@@ -286,7 +286,7 @@ swan_ui_handle swan_ui_create(void) {
     }
     return id;
 }
-void swan_ui_destroy(swan_ui_handle id) {
+void e_ui_destroy(e_ui_handle id) {
     if (!uiCapabilityAllowed()) return;
     std::lock_guard<std::mutex> lock(contextsMutex);
     auto found = contexts.find(id);
@@ -294,7 +294,7 @@ void swan_ui_destroy(swan_ui_handle id) {
         found->second->owner != std::this_thread::get_id()) return;
     contexts.erase(found);
 }
-swan_ui_handle swan_ui_view_create(swan_ui_handle id,int64_t kind) {
+e_ui_handle e_ui_view_create(e_ui_handle id,int64_t kind) {
     Context *c=get(id);
     if (!c || kind<SWAN_UI_VIEW || kind>SWAN_UI_PATH) return 0;
     const auto handle=c->next++;
@@ -303,14 +303,14 @@ swan_ui_handle swan_ui_view_create(swan_ui_handle id,int64_t kind) {
     c->views.emplace(handle,std::move(v));
     return handle;
 }
-int64_t swan_ui_view_add(swan_ui_handle id,swan_ui_handle parent,swan_ui_handle child) {
+int64_t e_ui_view_add(e_ui_handle id,e_ui_handle parent,e_ui_handle child) {
     Context *c=get(id); View *p=view(c,parent); View *ch=view(c,child);
     if (!p || !ch || parent==child) return 0;
     for (const auto &entry:c->views) {
         for (auto candidate:entry.second.children) if(candidate==child) return 0;
     }
-    std::vector<swan_ui_handle> pending{child};
-    std::vector<swan_ui_handle> visited;
+    std::vector<e_ui_handle> pending{child};
+    std::vector<e_ui_handle> visited;
     while (!pending.empty()) {
         const auto current=pending.back();
         pending.pop_back();
@@ -328,34 +328,34 @@ int64_t swan_ui_view_add(swan_ui_handle id,swan_ui_handle parent,swan_ui_handle 
     }
     return 1;
 }
-int64_t swan_ui_set_root(swan_ui_handle id,swan_ui_handle root) {
+int64_t e_ui_set_root(e_ui_handle id,e_ui_handle root) {
     Context *c=get(id); if(!view(c,root)) return 0; c->root=root; return 1;
 }
-int64_t swan_ui_set_text(swan_ui_handle id,swan_ui_handle h,const char *s) {
+int64_t e_ui_set_text(e_ui_handle id,e_ui_handle h,const char *s) {
     View *v=view(get(id),h); if(!v) return 0; v->text=s?s:""; if(v->textState) get(id)->textStates[v->textState]=v->text; return 1;
 }
-int64_t swan_ui_set_accessibility_label(swan_ui_handle id,swan_ui_handle h,const char *label) {
+int64_t e_ui_set_accessibility_label(e_ui_handle id,e_ui_handle h,const char *label) {
     auto *v=view(get(id),h); if(!v || !label) return 0;
     v->accessibilityLabel=label; return 1;
 }
-int64_t swan_ui_set_accessibility_hint(swan_ui_handle id,swan_ui_handle h,const char *hint) {
+int64_t e_ui_set_accessibility_hint(e_ui_handle id,e_ui_handle h,const char *hint) {
     auto *v=view(get(id),h); if(!v || !hint) return 0;
     v->accessibilityHint=hint; return 1;
 }
-int64_t swan_ui_set_accessibility_role(swan_ui_handle id,swan_ui_handle h,const char *role) {
+int64_t e_ui_set_accessibility_role(e_ui_handle id,e_ui_handle h,const char *role) {
     auto *v=view(get(id),h); if(!v || !role) return 0;
     v->accessibilityRole=role; return 1;
 }
-const char *swan_ui_accessibility_label(swan_ui_handle id,swan_ui_handle h) {
+const char *e_ui_accessibility_label(e_ui_handle id,e_ui_handle h) {
     auto *v=view(get(id),h); if(!v) return "";
     if(!v->accessibilityLabel.empty()) return v->accessibilityLabel.c_str();
     if(!v->text.empty()) return v->text.c_str();
     return v->placeholder.c_str();
 }
-const char *swan_ui_accessibility_hint(swan_ui_handle id,swan_ui_handle h) {
+const char *e_ui_accessibility_hint(e_ui_handle id,e_ui_handle h) {
     auto *v=view(get(id),h); return v?v->accessibilityHint.c_str():"";
 }
-const char *swan_ui_accessibility_role(swan_ui_handle id,swan_ui_handle h) {
+const char *e_ui_accessibility_role(e_ui_handle id,e_ui_handle h) {
     auto *v=view(get(id),h); if(!v) return "";
     if(!v->accessibilityRole.empty()) return v->accessibilityRole.c_str();
     switch(v->kind) {
@@ -371,13 +371,13 @@ const char *swan_ui_accessibility_role(swan_ui_handle id,swan_ui_handle h) {
         default: return "group";
     }
 }
-int64_t swan_ui_accessibility_child_count(swan_ui_handle id,swan_ui_handle h) {
+int64_t e_ui_accessibility_child_count(e_ui_handle id,e_ui_handle h) {
     auto *c=get(id); auto *v=view(c,h); if(!v) return 0;
     int64_t count=0;
     for(auto child:v->children) { auto *item=view(c,child); if(item && item->visible) ++count; }
     return count;
 }
-swan_ui_handle swan_ui_accessibility_child_at(swan_ui_handle id,swan_ui_handle h,int64_t index) {
+e_ui_handle e_ui_accessibility_child_at(e_ui_handle id,e_ui_handle h,int64_t index) {
     auto *c=get(id); auto *v=view(c,h); if(!v || index<0) return 0;
     int64_t current=0;
     for(auto child:v->children) {
@@ -386,52 +386,52 @@ swan_ui_handle swan_ui_accessibility_child_at(swan_ui_handle id,swan_ui_handle h
     }
     return 0;
 }
-int64_t swan_ui_set_placeholder(swan_ui_handle id,swan_ui_handle h,const char *text) {
+int64_t e_ui_set_placeholder(e_ui_handle id,e_ui_handle h,const char *text) {
     View *v=view(get(id),h); if(!v || v->kind!=SWAN_UI_TEXT_FIELD) return 0;
     v->placeholder=text?text:""; return 1;
 }
-int64_t swan_ui_set_image(swan_ui_handle id,swan_ui_handle h,int64_t image) {
+int64_t e_ui_set_image(e_ui_handle id,e_ui_handle h,int64_t image) {
     View *v=view(get(id),h); if(!v) return 0; v->image=image; return 1;
 }
-int64_t swan_ui_set_background(swan_ui_handle id,swan_ui_handle h,int64_t color) {
+int64_t e_ui_set_background(e_ui_handle id,e_ui_handle h,int64_t color) {
     View *v=view(get(id),h); if(!v) return 0; v->background=static_cast<uint32_t>(color); return 1;
 }
-int64_t swan_ui_set_foreground(swan_ui_handle id,swan_ui_handle h,int64_t color) {
+int64_t e_ui_set_foreground(e_ui_handle id,e_ui_handle h,int64_t color) {
     View *v=view(get(id),h); if(!v) return 0; v->foreground=static_cast<uint32_t>(color); v->gradientEnd=static_cast<uint32_t>(color); return 1;
 }
-int64_t swan_ui_set_font_size(swan_ui_handle id,swan_ui_handle h,double px) {
+int64_t e_ui_set_font_size(e_ui_handle id,e_ui_handle h,double px) {
     View *v=view(get(id),h); if(!v || !std::isfinite(px) || px<=0.0) return 0; v->fontSize=static_cast<float>(px); return 1;
 }
-int64_t swan_ui_set_padding(swan_ui_handle id,swan_ui_handle h,double t,double r,double b,double l) {
+int64_t e_ui_set_padding(e_ui_handle id,e_ui_handle h,double t,double r,double b,double l) {
     View *v=view(get(id),h); if(!v) return 0;
     v->padding[0]=clampSize(static_cast<float>(t)); v->padding[1]=clampSize(static_cast<float>(r)); v->padding[2]=clampSize(static_cast<float>(b)); v->padding[3]=clampSize(static_cast<float>(l)); return 1;
 }
-int64_t swan_ui_set_spacing(swan_ui_handle id,swan_ui_handle h,double px) {
+int64_t e_ui_set_spacing(e_ui_handle id,e_ui_handle h,double px) {
     View *v=view(get(id),h); if(!v || !std::isfinite(px) || px<0.0) return 0; v->spacing=static_cast<float>(px); return 1;
 }
-int64_t swan_ui_set_frame(swan_ui_handle id,swan_ui_handle h,double w,double he) {
+int64_t e_ui_set_frame(e_ui_handle id,e_ui_handle h,double w,double he) {
     View *v=view(get(id),h); if(!v || !std::isfinite(w) || !std::isfinite(he) || w<0.0 || he<0.0) return 0;
     v->requestedWidth=static_cast<float>(w); v->requestedHeight=static_cast<float>(he); return 1;
 }
-int64_t swan_ui_set_flex(swan_ui_handle id,swan_ui_handle h,double flex) {
+int64_t e_ui_set_flex(e_ui_handle id,e_ui_handle h,double flex) {
     View *v=view(get(id),h); if(!v || !std::isfinite(flex) || flex<0.0) return 0; v->flex=static_cast<float>(flex); return 1;
 }
-int64_t swan_ui_set_visible(swan_ui_handle id,swan_ui_handle h,bool visible) {
+int64_t e_ui_set_visible(e_ui_handle id,e_ui_handle h,bool visible) {
     View *v=view(get(id),h); if(!v) return 0; v->visible=visible!=0; return 1;
 }
-int64_t swan_ui_set_grid_columns(swan_ui_handle id,swan_ui_handle h,int64_t columns) {
+int64_t e_ui_set_grid_columns(e_ui_handle id,e_ui_handle h,int64_t columns) {
     View *v=view(get(id),h);
     if(!v || v->kind!=SWAN_UI_GRID || columns<1 || columns>64) return 0;
     v->gridColumns=columns;
     return 1;
 }
-int64_t swan_ui_set_line_width(swan_ui_handle id,swan_ui_handle h,double pixels) {
+int64_t e_ui_set_line_width(e_ui_handle id,e_ui_handle h,double pixels) {
     View *v=view(get(id),h);
     if(!v || v->kind!=SWAN_UI_PATH || !std::isfinite(pixels) || pixels<=0.0 || pixels>256.0) return 0;
     v->strokeWidth=static_cast<float>(pixels);
     return 1;
 }
-int64_t swan_ui_path_move_to(swan_ui_handle id,swan_ui_handle h,double x,double y) {
+int64_t e_ui_path_move_to(e_ui_handle id,e_ui_handle h,double x,double y) {
     View *v=view(get(id),h);
     if(!v || v->kind!=SWAN_UI_PATH || !std::isfinite(x) || !std::isfinite(y)) return 0;
     v->pathPoints.clear();
@@ -439,14 +439,14 @@ int64_t swan_ui_path_move_to(swan_ui_handle id,swan_ui_handle h,double x,double 
     v->pathPoints.push_back(static_cast<float>(y));
     return 1;
 }
-int64_t swan_ui_path_line_to(swan_ui_handle id,swan_ui_handle h,double x,double y) {
+int64_t e_ui_path_line_to(e_ui_handle id,e_ui_handle h,double x,double y) {
     View *v=view(get(id),h);
     if(!v || v->kind!=SWAN_UI_PATH || v->pathPoints.empty() || !std::isfinite(x) || !std::isfinite(y)) return 0;
     v->pathPoints.push_back(static_cast<float>(x));
     v->pathPoints.push_back(static_cast<float>(y));
     return 1;
 }
-int64_t swan_ui_navigation_pop(swan_ui_handle id,swan_ui_handle navigation) {
+int64_t e_ui_navigation_pop(e_ui_handle id,e_ui_handle navigation) {
     Context *c=get(id); View *v=view(c,navigation);
     if(!v || v->kind!=SWAN_UI_NAVIGATION_STACK || v->navigationPages.size()<=1) return 0;
     View *top=view(c,v->navigationPages.back());
@@ -456,32 +456,32 @@ int64_t swan_ui_navigation_pop(swan_ui_handle id,swan_ui_handle navigation) {
     if(previous) previous->visible=true;
     return 1;
 }
-int64_t swan_ui_navigation_depth(swan_ui_handle id,swan_ui_handle navigation) {
+int64_t e_ui_navigation_depth(e_ui_handle id,e_ui_handle navigation) {
     View *v=view(get(id),navigation);
     return (!v || v->kind!=SWAN_UI_NAVIGATION_STACK)?-1:static_cast<int64_t>(v->navigationPages.size());
 }
-int64_t swan_ui_present_sheet(swan_ui_handle id,swan_ui_handle sheet) {
+int64_t e_ui_present_sheet(e_ui_handle id,e_ui_handle sheet) {
     Context *c=get(id); View *v=view(c,sheet);
     if(!c || !v || sheet==c->root) return 0;
     c->sheet=sheet;
     c->focused=0; c->pressed=0; c->pointerActive=false;
     return 1;
 }
-int64_t swan_ui_dismiss_sheet(swan_ui_handle id) {
+int64_t e_ui_dismiss_sheet(e_ui_handle id) {
     Context *c=get(id); if(!c || !c->sheet) return 0;
     c->sheet=0; c->focused=0; c->pressed=0; c->pointerActive=false;
     return 1;
 }
-int64_t swan_ui_set_action(swan_ui_handle id,swan_ui_handle h,int64_t action) {
+int64_t e_ui_set_action(e_ui_handle id,e_ui_handle h,int64_t action) {
     View *v=view(get(id),h); if(!v || (v->kind!=SWAN_UI_BUTTON && v->kind!=SWAN_UI_TOGGLE && v->kind!=SWAN_UI_MENU)) return 0; v->action=action; return 1;
 }
-swan_ui_handle swan_ui_state_create(swan_ui_handle id,double initial) {
+e_ui_handle e_ui_state_create(e_ui_handle id,double initial) {
     Context *c=get(id); if(!c || !std::isfinite(initial)) return 0;
     const auto handle=c->nextState++;
     c->states.emplace(handle,initial);
     return handle;
 }
-int64_t swan_ui_state_set(swan_ui_handle id,swan_ui_handle state,double value) {
+int64_t e_ui_state_set(e_ui_handle id,e_ui_handle state,double value) {
     Context *c=get(id); if(!c || !std::isfinite(value)) return 0;
     auto it=c->states.find(state); if(it==c->states.end()) return 0;
     it->second=value;
@@ -494,11 +494,11 @@ int64_t swan_ui_state_set(swan_ui_handle id,swan_ui_handle state,double value) {
     }
     return 1;
 }
-double swan_ui_state_get(swan_ui_handle id,swan_ui_handle state) {
+double e_ui_state_get(e_ui_handle id,e_ui_handle state) {
     Context *c=get(id); if(!c) return NAN;
     auto it=c->states.find(state); return it==c->states.end()?NAN:it->second;
 }
-int64_t swan_ui_bind_value(swan_ui_handle id,swan_ui_handle h,swan_ui_handle state) {
+int64_t e_ui_bind_value(e_ui_handle id,e_ui_handle h,e_ui_handle state) {
     Context *c=get(id); View *v=view(c,h);
     if(!c || !v || (v->kind!=SWAN_UI_TOGGLE && v->kind!=SWAN_UI_SLIDER)) return 0;
     auto it=c->states.find(state); if(it==c->states.end()) return 0;
@@ -507,54 +507,54 @@ int64_t swan_ui_bind_value(swan_ui_handle id,swan_ui_handle h,swan_ui_handle sta
     else v->value=static_cast<float>(std::max(static_cast<double>(v->minimum),std::min(it->second,static_cast<double>(v->maximum))));
     return 1;
 }
-swan_ui_handle swan_ui_text_state_create(swan_ui_handle id,const char *initial) {
+e_ui_handle e_ui_text_state_create(e_ui_handle id,const char *initial) {
     Context *c=get(id); if(!c || !initial) return 0;
     const auto handle=c->nextTextState++;
     c->textStates.emplace(handle,initial);
     return handle;
 }
-int64_t swan_ui_text_state_set(swan_ui_handle id,swan_ui_handle state,const char *value) {
+int64_t e_ui_text_state_set(e_ui_handle id,e_ui_handle state,const char *value) {
     Context *c=get(id); if(!c || !value) return 0;
     auto it=c->textStates.find(state); if(it==c->textStates.end()) return 0;
     it->second=value;
     for(auto &entry:c->views) if(entry.second.textState==state) entry.second.text=it->second;
     return 1;
 }
-const char *swan_ui_text_state_get(swan_ui_handle id,swan_ui_handle state) {
+const char *e_ui_text_state_get(e_ui_handle id,e_ui_handle state) {
     Context *c=get(id); if(!c) return "";
     auto it=c->textStates.find(state); return it==c->textStates.end()?"":it->second.c_str();
 }
-int64_t swan_ui_bind_text(swan_ui_handle id,swan_ui_handle h,swan_ui_handle state) {
+int64_t e_ui_bind_text(e_ui_handle id,e_ui_handle h,e_ui_handle state) {
     Context *c=get(id); View *v=view(c,h);
     if(!c || !v || v->kind!=SWAN_UI_TEXT_FIELD) return 0;
     auto it=c->textStates.find(state); if(it==c->textStates.end()) return 0;
     v->textState=state; v->text=it->second; return 1;
 }
-int64_t swan_ui_set_toggle(swan_ui_handle id,swan_ui_handle h,bool enabled) {
+int64_t e_ui_set_toggle(e_ui_handle id,e_ui_handle h,bool enabled) {
     Context *c=get(id); View *v=view(c,h);
     if(!c || !v || v->kind!=SWAN_UI_TOGGLE) return 0;
     v->toggled=enabled!=0;
     if(v->state) c->states[v->state]=v->toggled?1.0:0.0;
     return 1;
 }
-int64_t swan_ui_get_toggle(swan_ui_handle id,swan_ui_handle h) {
+int64_t e_ui_get_toggle(e_ui_handle id,e_ui_handle h) {
     View *v=view(get(id),h); return (!v || v->kind!=SWAN_UI_TOGGLE)?-1:(v->toggled?1:0);
 }
-int64_t swan_ui_set_value(swan_ui_handle id,swan_ui_handle h,double value,double minimum,double maximum) {
+int64_t e_ui_set_value(e_ui_handle id,e_ui_handle h,double value,double minimum,double maximum) {
     View *v=view(get(id),h);
     if(!v || v->kind!=SWAN_UI_SLIDER || !std::isfinite(value) || !std::isfinite(minimum) || !std::isfinite(maximum) || minimum>=maximum) return 0;
     v->minimum=static_cast<float>(minimum); v->maximum=static_cast<float>(maximum); v->value=static_cast<float>(std::max(minimum,std::min(value,maximum))); if(v->state) get(id)->states[v->state]=v->value; return 1;
 }
-double swan_ui_get_value(swan_ui_handle id,swan_ui_handle h) {
+double e_ui_get_value(e_ui_handle id,e_ui_handle h) {
     View *v=view(get(id),h); return (!v || v->kind!=SWAN_UI_SLIDER)?NAN:v->value;
 }
-int64_t swan_ui_scroll_by(swan_ui_handle id,swan_ui_handle h,double delta) {
+int64_t e_ui_scroll_by(e_ui_handle id,e_ui_handle h,double delta) {
     Context *c=get(id); View *v=view(c,h);
     if(!c || !v || v->kind!=SWAN_UI_SCROLL_VIEW || !std::isfinite(delta)) return 0;
     v->scrollY=std::max(0.0f,std::min(v->scrollY+static_cast<float>(delta),std::max(0.0f,v->contentHeight-v->height)));
-    return swan_ui_layout(id,c->frame.width,c->frame.height,c->frame.background);
+    return e_ui_layout(id,c->frame.width,c->frame.height,c->frame.background);
 }
-swan_ui_handle swan_ui_pointer_down(swan_ui_handle id,double xValue,double yValue) {
+e_ui_handle e_ui_pointer_down(e_ui_handle id,double xValue,double yValue) {
     const float x=static_cast<float>(xValue), y=static_cast<float>(yValue);
     Context *c=get(id); View *root=c?view(c,c->root):nullptr;
     if(!root || !std::isfinite(x) || !std::isfinite(y)) return 0;
@@ -574,7 +574,7 @@ swan_ui_handle swan_ui_pointer_down(swan_ui_handle id,double xValue,double yValu
     View *focused=view(c,c->focused);
     return (focused && focused->kind==SWAN_UI_TEXT_FIELD)?focused->id:0;
 }
-int64_t swan_ui_pointer_move(swan_ui_handle id,double xValue,double yValue) {
+int64_t e_ui_pointer_move(e_ui_handle id,double xValue,double yValue) {
     const float x=static_cast<float>(xValue), y=static_cast<float>(yValue);
     Context *c=get(id); View *target=c?view(c,c->pressed):nullptr;
     if(!c || !c->pointerActive || !target || target->kind!=SWAN_UI_SLIDER ||
@@ -584,15 +584,15 @@ int64_t swan_ui_pointer_move(swan_ui_handle id,double xValue,double yValue) {
     if(target->state) c->states[target->state]=target->value;
     return 1;
 }
-int64_t swan_ui_text_input(swan_ui_handle id,const char *input) {
+int64_t e_ui_text_input(e_ui_handle id,const char *input) {
     Context *c=get(id); View *v=c?view(c,c->focused):nullptr;
     if(!v || v->kind!=SWAN_UI_TEXT_FIELD || !input) return 0; v->text+=input; if(v->textState) c->textStates[v->textState]=v->text; return 1;
 }
-swan_ui_handle swan_ui_focus_next(swan_ui_handle id,bool reverse) {
+e_ui_handle e_ui_focus_next(e_ui_handle id,bool reverse) {
     Context *c=get(id);
     View *active=c?view(c,c->sheet?c->sheet:c->root):nullptr;
     if (!c || !active) return 0;
-    std::vector<swan_ui_handle> focusable;
+    std::vector<e_ui_handle> focusable;
     collectFocusable(c,*active,focusable);
     if (focusable.empty()) { c->focused=0; return 0; }
     auto it=std::find(focusable.begin(),focusable.end(),c->focused);
@@ -601,25 +601,25 @@ swan_ui_handle swan_ui_focus_next(swan_ui_handle id,bool reverse) {
     else c->focused=(std::next(it)==focusable.end())?focusable.front():*std::next(it);
     return c->focused;
 }
-swan_ui_handle swan_ui_focused_view(swan_ui_handle id) {
+e_ui_handle e_ui_focused_view(e_ui_handle id) {
     Context *c=get(id);
     View *v=c?view(c,c->focused):nullptr;
     View *active=c?view(c,c->sheet?c->sheet:c->root):nullptr;
     if (!v || !active || !v->visible) return 0;
-    std::vector<swan_ui_handle> focusable;
+    std::vector<e_ui_handle> focusable;
     collectFocusable(c,*active,focusable);
     return std::find(focusable.begin(),focusable.end(),v->id)!=focusable.end()?v->id:0;
 }
-int64_t swan_ui_key_down(swan_ui_handle id,int64_t key) {
+int64_t e_ui_key_down(e_ui_handle id,int64_t key) {
     Context *c=get(id);
     if (!c) return 0;
-    if (key==SWAN_UI_KEY_TAB) return swan_ui_focus_next(id,false)!=0;
-    if (key==SWAN_UI_KEY_ESCAPE) return swan_ui_dismiss_sheet(id);
-    if (key==SWAN_UI_KEY_BACKSPACE) return swan_ui_text_backspace(id);
+    if (key==SWAN_UI_KEY_TAB) return e_ui_focus_next(id,false)!=0;
+    if (key==SWAN_UI_KEY_ESCAPE) return e_ui_dismiss_sheet(id);
+    if (key==SWAN_UI_KEY_BACKSPACE) return e_ui_text_backspace(id);
     if (key==SWAN_UI_KEY_ENTER || key==SWAN_UI_KEY_SPACE) return activateFocused(c);
     return 0;
 }
-int64_t swan_ui_text_backspace(swan_ui_handle id) {
+int64_t e_ui_text_backspace(e_ui_handle id) {
     Context *c=get(id); View *v=c?view(c,c->focused):nullptr;
     if(!v || v->kind!=SWAN_UI_TEXT_FIELD || v->text.empty()) return 0;
     size_t n=v->text.size()-1; while(n>0 && (static_cast<unsigned char>(v->text[n])&0xc0)==0x80) --n;
@@ -627,10 +627,10 @@ int64_t swan_ui_text_backspace(swan_ui_handle id) {
     if(v->textState) c->textStates[v->textState]=v->text;
     return 1;
 }
-const char *swan_ui_text_value(swan_ui_handle id,swan_ui_handle h) {
+const char *e_ui_text_value(e_ui_handle id,e_ui_handle h) {
     View *v=view(get(id),h); return (!v || v->kind!=SWAN_UI_TEXT_FIELD)?nullptr:v->text.c_str();
 }
-int64_t swan_ui_layout(swan_ui_handle id,double widthValue,double heightValue,int64_t backgroundValue) {
+int64_t e_ui_layout(e_ui_handle id,double widthValue,double heightValue,int64_t backgroundValue) {
     Context *c=get(id); if(!c || !view(c,c->root) || !std::isfinite(widthValue) || !std::isfinite(heightValue) || widthValue<0 || heightValue<0) return 0;
     const float width=static_cast<float>(widthValue), height=static_cast<float>(heightValue);
     const uint32_t background=static_cast<uint32_t>(backgroundValue);
@@ -638,12 +638,12 @@ int64_t swan_ui_layout(swan_ui_handle id,double widthValue,double heightValue,in
     View *root=view(c,c->root);
     measureAndLayout(c,*root,0,0,width,height);
     if(background) {
-        swan_ui_command bg{}; bg.kind=SWAN_UI_DRAW_RECT; bg.width=width; bg.height=height; bg.color=background; bg.clip_width=width; bg.clip_height=height;
+        e_ui_command bg{}; bg.kind=SWAN_UI_DRAW_RECT; bg.width=width; bg.height=height; bg.color=background; bg.clip_width=width; bg.clip_height=height;
         c->commands.push_back(bg);
     }
     render(c,*root,0.0f,0.0f,width,height);
     if(View *sheet=view(c,c->sheet)) {
-        swan_ui_command dim{}; dim.kind=SWAN_UI_DRAW_RECT; dim.color=0x99000000u;
+        e_ui_command dim{}; dim.kind=SWAN_UI_DRAW_RECT; dim.color=0x99000000u;
         dim.width=width; dim.height=height; dim.clip_width=width; dim.clip_height=height;
         c->commands.push_back(dim);
         const float sheetWidth=sheet->requestedWidth>=0.0f?std::min(width,sheet->requestedWidth):width*0.8f;
@@ -653,31 +653,31 @@ int64_t swan_ui_layout(swan_ui_handle id,double widthValue,double heightValue,in
     }
     return 1;
 }
-int64_t swan_ui_command_count(swan_ui_handle id) {
+int64_t e_ui_command_count(e_ui_handle id) {
     Context *c=get(id); return c?static_cast<int64_t>(c->commands.size()):0;
 }
-int64_t swan_ui_command_kind_at(swan_ui_handle id,int64_t index) {
+int64_t e_ui_command_kind_at(e_ui_handle id,int64_t index) {
     Context *c=get(id); if(!c || index<0 || static_cast<size_t>(index)>=c->commands.size()) return 0;
     return c->commands[static_cast<size_t>(index)].kind;
 }
-double swan_ui_command_number_at(swan_ui_handle id,int64_t index,int64_t field) {
+double e_ui_command_number_at(e_ui_handle id,int64_t index,int64_t field) {
     Context *c=get(id); if(!c || index<0 || static_cast<size_t>(index)>=c->commands.size()) return 0.0f;
     const auto &cmd=c->commands[static_cast<size_t>(index)];
     switch(field) { case 0:return cmd.x; case 1:return cmd.y; case 2:return cmd.width; case 3:return cmd.height; case 4:return cmd.font_size; default:return 0.0f; }
 }
-int64_t swan_ui_command_color_at(swan_ui_handle id,int64_t index) {
+int64_t e_ui_command_color_at(e_ui_handle id,int64_t index) {
     Context *c=get(id); return (!c || index<0 || static_cast<size_t>(index)>=c->commands.size())?0:c->commands[static_cast<size_t>(index)].color;
 }
-const char *swan_ui_command_text_at(swan_ui_handle id,int64_t index) {
+const char *e_ui_command_text_at(e_ui_handle id,int64_t index) {
     Context *c=get(id); return (!c || index<0 || static_cast<size_t>(index)>=c->commands.size())?nullptr:c->commands[static_cast<size_t>(index)].text;
 }
-int64_t swan_ui_command_image_at(swan_ui_handle id,int64_t index) {
+int64_t e_ui_command_image_at(e_ui_handle id,int64_t index) {
     Context *c=get(id); return (!c || index<0 || static_cast<size_t>(index)>=c->commands.size())?0:c->commands[static_cast<size_t>(index)].image_id;
 }
-int64_t swan_ui_command_view_at(swan_ui_handle id,int64_t index) {
+int64_t e_ui_command_view_at(e_ui_handle id,int64_t index) {
     Context *c=get(id); return (!c || index<0 || static_cast<size_t>(index)>=c->commands.size())?0:c->commands[static_cast<size_t>(index)].view;
 }
-int64_t swan_ui_render(swan_ui_handle id,const swan_ui_renderer *renderer) {
+int64_t e_ui_render(e_ui_handle id,const e_ui_renderer *renderer) {
     Context *c=get(id); if(!c || !renderer) return 0;
     for(const auto &cmd:c->commands) {
         switch(cmd.kind) {
@@ -707,11 +707,11 @@ int64_t swan_ui_render(swan_ui_handle id,const swan_ui_renderer *renderer) {
     }
     return 1;
 }
-int64_t swan_ui_command_get(swan_ui_handle id,int64_t index,swan_ui_command *out) {
+int64_t e_ui_command_get(e_ui_handle id,int64_t index,e_ui_command *out) {
     Context *c=get(id); if(!c || !out || index<0 || static_cast<size_t>(index)>=c->commands.size()) return 0;
     *out=c->commands[static_cast<size_t>(index)]; return 1;
 }
-int64_t swan_ui_pointer_up(swan_ui_handle id,double xValue,double yValue) {
+int64_t e_ui_pointer_up(e_ui_handle id,double xValue,double yValue) {
     const float x=static_cast<float>(xValue), y=static_cast<float>(yValue);
     Context *c=get(id);
     if(!c || !std::isfinite(x) || !std::isfinite(y)) return 0;
@@ -729,7 +729,7 @@ int64_t swan_ui_pointer_up(swan_ui_handle id,double xValue,double yValue) {
     }
     return target->action;
 }
-int64_t swan_ui_view_bounds(swan_ui_handle id,swan_ui_handle h,float *x,float *y,float *w,float *he) {
+int64_t e_ui_view_bounds(e_ui_handle id,e_ui_handle h,float *x,float *y,float *w,float *he) {
     View *v=view(get(id),h); if(!v || !x || !y || !w || !he) return 0;
     *x=v->x; *y=v->y; *w=v->width; *he=v->height; return 1;
 }
