@@ -281,11 +281,11 @@ int main() {
 
     // Managed runs are default-deny for UI access; explicit UI capability
     // grants enable the same host API.
-    SwanRuntimeContext* deniedUi = e_runtime_create(nullptr);
+    eRuntimeContext* deniedUi = e_runtime_create(nullptr);
     assert(deniedUi);
     e_runtime_set_current(deniedUi);
     assert(e_ui_create() == 0);
-    SwanRuntimeError runtimeError{};
+    eRuntimeError runtimeError{};
     assert(e_runtime_get_error(deniedUi, &runtimeError));
     assert(runtimeError.kind == SWAN_RUNTIME_ERROR_CAPABILITY);
     e_runtime_clear_error(deniedUi);
@@ -300,9 +300,9 @@ int main() {
     e_ui_destroy(preexistingUi);
     e_runtime_destroy(deniedUi);
 
-    SwanRuntimeConfig uiConfig{};
+    eRuntimeConfig uiConfig{};
     uiConfig.capabilities = SWAN_CAPABILITY_UI;
-    SwanRuntimeContext* allowedUi = e_runtime_create(&uiConfig);
+    eRuntimeContext* allowedUi = e_runtime_create(&uiConfig);
     assert(allowedUi);
     e_runtime_set_current(allowedUi);
     const auto permittedUi = e_ui_create();
