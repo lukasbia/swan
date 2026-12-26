@@ -5,8 +5,8 @@
 #include <iterator>
 #include <string>
 
-#ifndef SWAN_VERSION
-#define SWAN_VERSION "dev"
+#ifndef ELANG_VERSION
+#define ELANG_VERSION "dev"
 #endif
 
 namespace {
@@ -30,7 +30,7 @@ void printEscaped(const std::string& value) {
 }
 
 void printUsage(std::ostream& output) {
-    output << "e lexer " << SWAN_VERSION << "\n"
+    output << "e lexer " << ELANG_VERSION << "\n"
            << "Tokenize a e source file and print its token stream.\n"
            << "Usage: elang-lex <source.bac>\n"
            << "       elang-lex --help\n"
@@ -40,7 +40,7 @@ void printUsage(std::ostream& output) {
 
 int main(int argc, char** argv) {
     if (argc == 2 && std::string(argv[1]) == "--version") {
-        std::cout << "elang-lex " << SWAN_VERSION << '\n';
+        std::cout << "elang-lex " << ELANG_VERSION << '\n';
         return 0;
     }
     if (argc == 2 && (std::string(argv[1]) == "--help" ||

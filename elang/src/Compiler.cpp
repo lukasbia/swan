@@ -28,7 +28,7 @@ std::string normalizeImportName(std::string name) {
     while (prefix + 1 < name.size() && name[prefix] == '.' && name[prefix + 1] == '/')
         prefix += 2;
     if (prefix != 0) name.erase(0, prefix);
-    if (name.size() >= 5 && name.compare(name.size() - 5, 5, ".swan") == 0)
+    if (name.size() >= 5 && name.compare(name.size() - 5, 5, ".e") == 0)
         name.resize(name.size() - 5);
     return name;
 }
@@ -42,9 +42,9 @@ std::optional<std::filesystem::path> locateModule(
     std::replace(relative.begin(), relative.end(), '.', '/');
     const std::filesystem::path modulePath(relative);
     std::filesystem::path fileCandidate = modulePath;
-    fileCandidate += ".swan";
+    fileCandidate += ".e";
     const std::array<std::filesystem::path, 3> candidates{
-        std::move(fileCandidate), modulePath / "mod.swan", modulePath / "main.swan"
+        std::move(fileCandidate), modulePath / "mod.e", modulePath / "main.e"
     };
 
     const auto searchRoot = [&](const std::filesystem::path& root)
@@ -193,11 +193,11 @@ CompilationResult Compiler::compile(
     }
     for (const auto& path : options_.moduleSearchPaths)
         if (!path.empty()) globalSearchRoots.emplace_back(path);
-#ifdef SWAN_STDLIB_DIR
-    globalSearchRoots.emplace_back(SWAN_STDLIB_DIR);
+#ifdef ELANG_STDLIB_DIR
+    globalSearchRoots.emplace_back(ELANG_STDLIB_DIR);
 #endif
-#ifdef SWAN_INSTALL_STDLIB_DIR
-    globalSearchRoots.emplace_back(SWAN_INSTALL_STDLIB_DIR);
+#ifdef ELANG_INSTALL_STDLIB_DIR
+    globalSearchRoots.emplace_back(ELANG_INSTALL_STDLIB_DIR);
 #endif
 
     // Compilation diagnostics use locations embedded in tokens/AST nodes. The
@@ -205,7 +205,7 @@ CompilationResult Compiler::compile(
     // of the complete entry-file buffer.
     auto mainSourceId = sourceManager.addSource(filename, {});
     const frontend::ModuleId entryModule = moduleResolver.addModule(
-        "__swan_entry__", mainSourceId, parsed.program
+        "__e_entry__", mainSourceId, parsed.program
     );
     if (!entryModule) {
         result.diagnostics.push_back({
@@ -214,9 +214,9 @@ CompilationResult Compiler::compile(
         });
         return result;
     }
-    moduleIds.emplace("__swan_entry__", entryModule);
+    moduleIds.emplace("__e_entry__", entryModule);
     loadedModules.push_back({
-        entryModule, "__swan_entry__", filename, std::move(parsed.program)
+        entryModule, "__e_entry__", filename, std::move(parsed.program)
     });
 
     // Self-recursive generic lambda avoids std::function type erasure and
@@ -334,7 +334,7 @@ CompilationResult Compiler::compile(
     loadImports(loadImports, 0);
 
     if (!result.diagnostics.empty()) return result;
-    const auto resolution = moduleResolver.resolve("__swan_entry__");
+    const auto resolution = moduleResolver.resolve("__e_entry__");
     if (!resolution.ok) {
         for (const auto& diagnostic : resolution.diagnostics) {
             result.diagnostics.push_back({

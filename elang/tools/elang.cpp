@@ -30,8 +30,8 @@
 #include <llvm/ADT/Triple.h>
 #endif
 
-#ifndef SWAN_VERSION
-#define SWAN_VERSION "0.1.0"
+#ifndef ELANG_VERSION
+#define ELANG_VERSION "0.1.0"
 #endif
 
 namespace {
@@ -149,26 +149,26 @@ std::filesystem::path resolveExecutablePath(const char* fallback) {
 }
 std::string findRuntimeLibrary(const std::filesystem::path& executablePath) {
     std::vector<std::filesystem::path> candidates;
-    if (const char* configured = std::getenv("SWAN_RUNTIME_LIBRARY"))
+    if (const char* configured = std::getenv("ELANG_RUNTIME_LIBRARY"))
         if (*configured) candidates.emplace_back(configured);
     // Prefer the relocatable package layout over build-tree and configure-time
     // absolute paths, otherwise a developer checkout can mask packaging bugs.
-#ifdef SWAN_RUNTIME_LIBRARY_FILENAME
+#ifdef ELANG_RUNTIME_LIBRARY_FILENAME
     if (!executablePath.empty()) {
         const auto& executable = executablePath;
         if (!executable.empty()) {
-#ifdef SWAN_INSTALL_LIBDIR
+#ifdef ELANG_INSTALL_LIBDIR
             candidates.push_back(executable.parent_path().parent_path() /
-                SWAN_INSTALL_LIBDIR / SWAN_RUNTIME_LIBRARY_FILENAME);
+                ELANG_INSTALL_LIBDIR / ELANG_RUNTIME_LIBRARY_FILENAME);
 #endif
         }
     }
 #endif
-#ifdef SWAN_RUNTIME_LIBRARY_PATH
-    candidates.emplace_back(SWAN_RUNTIME_LIBRARY_PATH);
+#ifdef ELANG_RUNTIME_LIBRARY_PATH
+    candidates.emplace_back(ELANG_RUNTIME_LIBRARY_PATH);
 #endif
-#ifdef SWAN_INSTALL_RUNTIME_LIBRARY_PATH
-    candidates.emplace_back(SWAN_INSTALL_RUNTIME_LIBRARY_PATH);
+#ifdef ELANG_INSTALL_RUNTIME_LIBRARY_PATH
+    candidates.emplace_back(ELANG_INSTALL_RUNTIME_LIBRARY_PATH);
 #endif
     for (const auto& candidate : candidates) {
         std::error_code error;
@@ -180,21 +180,21 @@ std::string findRuntimeLibrary(const std::filesystem::path& executablePath) {
 
 std::string findUiRuntimeLibrary(const std::filesystem::path& executablePath) {
     std::vector<std::filesystem::path> candidates;
-    if (const char* configured = std::getenv("SWAN_UI_RUNTIME_LIBRARY"))
+    if (const char* configured = std::getenv("ELANG_UI_RUNTIME_LIBRARY"))
         if (*configured) candidates.emplace_back(configured);
-#ifdef SWAN_UI_RUNTIME_LIBRARY_FILENAME
+#ifdef ELANG_UI_RUNTIME_LIBRARY_FILENAME
     if (!executablePath.empty()) {
         const auto& executable = executablePath;
         if (!executable.empty()) {
-#ifdef SWAN_INSTALL_LIBDIR
+#ifdef ELANG_INSTALL_LIBDIR
             candidates.push_back(executable.parent_path().parent_path() /
-                SWAN_INSTALL_LIBDIR / SWAN_UI_RUNTIME_LIBRARY_FILENAME);
+                ELANG_INSTALL_LIBDIR / ELANG_UI_RUNTIME_LIBRARY_FILENAME);
 #endif
         }
     }
 #endif
-#ifdef SWAN_UI_RUNTIME_LIBRARY_PATH
-    candidates.emplace_back(SWAN_UI_RUNTIME_LIBRARY_PATH);
+#ifdef ELANG_UI_RUNTIME_LIBRARY_PATH
+    candidates.emplace_back(ELANG_UI_RUNTIME_LIBRARY_PATH);
 #endif
     for (const auto& candidate : candidates) {
         std::error_code error;
@@ -366,7 +366,7 @@ int compileSource(const std::string& filename, const Options& options,
 #else
     request.driver = "c++";
 #endif
-    if (const char* configured = std::getenv("SWAN_CXX")) {
+    if (const char* configured = std::getenv("ELANG_CXX")) {
         if (*configured) {
             request.driver = configured;
 #ifdef _WIN32
@@ -385,13 +385,13 @@ int compileSource(const std::string& filename, const Options& options,
     request.objectFiles.push_back(temporaryObject.string());
     const std::string runtimeLibrary = findRuntimeLibrary(executablePath);
     if (runtimeLibrary.empty()) {
-        std::cerr << "error: e runtime library was not found; set SWAN_RUNTIME_LIBRARY\n";
+        std::cerr << "error: e runtime library was not found; set ELANG_RUNTIME_LIBRARY\n";
         return 1;
     }
     request.objectFiles.push_back(runtimeLibrary);
     const std::string uiRuntimeLibrary = findUiRuntimeLibrary(executablePath);
     if (uiRuntimeLibrary.empty()) {
-        std::cerr << "error: eUI runtime library was not found; set SWAN_UI_RUNTIME_LIBRARY\\n";
+        std::cerr << "error: eUI runtime library was not found; set ELANG_UI_RUNTIME_LIBRARY\\n";
         return 1;
     }
     request.objectFiles.push_back(uiRuntimeLibrary);
@@ -438,7 +438,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (showVersion) {
-        std::cout << "elang " << SWAN_VERSION << '\n';
+        std::cout << "elang " << ELANG_VERSION << '\n';
         return 0;
     }
 
