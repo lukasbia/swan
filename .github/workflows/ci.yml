@@ -11,38 +11,58 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Prepare winget LLVM development toolchain
+      - name: Locate existing LLVM development files
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          $llvmRoot = Join-Path $env:ProgramFiles "LLVM"
-          $llvmConfigPath = Join-Path $llvmRoot "lib\cmake\llvm\LLVMConfig.cmake"
-          if (-not (Test-Path $llvmConfigPath)) {
-            if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-              throw "LLVM CMake files are missing and winget.exe is unavailable to this runner account. Run the UNIS runner setup script under the account that runs the GitHub Actions service."
-            }
-            & winget.exe list --id LLVM.LLVM --exact --source winget --accept-source-agreements --disable-interactivity *> $null
-            if ($LASTEXITCODE -ne 0) {
-              & winget.exe install --id LLVM.LLVM --exact --source winget --accept-package-agreements --accept-source-agreements --silent --disable-interactivity
-              if ($LASTEXITCODE -ne 0) { throw "winget failed to install LLVM.LLVM (exit $LASTEXITCODE)." }
+          $ErrorActionPreference = 'Stop'
+          $roots = [System.Collections.Generic.List[string]]::new()
+          foreach ($value in @($env:LLVM_PATH, $env:LLVM_ROOT, $env:LLVM_DIR, $env:CMAKE_PREFIX_PATH)) {
+            if ($value) {
+              foreach ($entry in ($value -split ';')) {
+                if ($entry -and (Test-Path $entry)) { $roots.Add((Resolve-Path $entry).Path) }
+              }
             }
           }
-          $machinePath = [Environment]::GetEnvironmentVariable("Path", "Machine")
-          $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-          $llvmBin = Join-Path $llvmRoot "bin"
-          $env:Path = "$llvmBin;$machinePath;$userPath;$env:Path"
-          foreach ($tool in @("clang.exe", "clang++.exe")) {
+          foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, 'C:\LLVM', 'C:\tools\LLVM')) {
+            if ($base) {
+              $candidate = Join-Path $base 'LLVM'
+              if (Test-Path $candidate) { $roots.Add((Resolve-Path $candidate).Path) }
+            }
+          }
+          $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          $env:Path = "$machinePath;$userPath;$env:Path"
+          $clang = Get-Command clang.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($clang) {
+            $clangRoot = Split-Path (Split-Path $clang.Source -Parent) -Parent
+            if ($clangRoot -and (Test-Path $clangRoot)) { $roots.Add((Resolve-Path $clangRoot).Path) }
+          }
+          $llvmConfig = Get-Command llvm-config.exe, llvm-config -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($llvmConfig) {
+            $reportedDir = (& $llvmConfig.Source --cmakedir 2>$null | Select-Object -First 1)
+            if ($reportedDir -and (Test-Path $reportedDir.Trim())) { $roots.Add((Resolve-Path $reportedDir.Trim()).Path) }
+          }
+          $llvmDir = $null
+          foreach ($root in ($roots | Select-Object -Unique)) {
+            if (-not (Test-Path $root)) { continue }
+            $direct = Join-Path $root 'LLVMConfig.cmake'
+            if (Test-Path $direct) { $llvmDir = $root; break }
+            $nested = Join-Path $root 'lib\cmake\llvm\LLVMConfig.cmake'
+            if (Test-Path $nested) { $llvmDir = Split-Path $nested -Parent; break }
+            $found = Get-ChildItem -Path $root -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $llvmDir = $found.DirectoryName; break }
+          }
+          foreach ($tool in @('clang.exe', 'clang++.exe')) {
             if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-              throw "$tool is missing. LLVM must be installed for the self-hosted runner account."
+              throw "$tool is not on PATH. Restore the existing LLVM installation's bin directory in the runner environment."
             }
           }
           clang --version
-          $config = Get-ChildItem -Path $llvmRoot -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $config) {
-            throw "LLVM was installed, but LLVMConfig.cmake is absent from $llvmRoot. The runner needs the LLVM CMake development package, not only the clang executable."
+          if (-not $llvmDir -or -not (Test-Path (Join-Path $llvmDir 'LLVMConfig.cmake'))) {
+            throw "LLVMConfig.cmake was not found in the existing LLVM installation. Set LLVM_DIR or LLVM_PATH to the directory containing the downloaded LLVM CMake package. No download or installation will be attempted."
           }
-          "LLVM_DIR=$($config.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "Using LLVM CMake package at $($config.DirectoryName)"
+          "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Using existing LLVM CMake package at $llvmDir"
       - name: Install Ninja build tool
         shell: pwsh
         run: |
@@ -68,36 +88,58 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Locate winget LLVM installation
+      - name: Locate existing LLVM development files
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $roots = [System.Collections.Generic.List[string]]::new()
-          if ($env:LLVM_PATH) { $roots.Add($env:LLVM_PATH) }
-          if ($env:ProgramFiles) { $roots.Add((Join-Path $env:ProgramFiles 'LLVM')) }
+          foreach ($value in @($env:LLVM_PATH, $env:LLVM_ROOT, $env:LLVM_DIR, $env:CMAKE_PREFIX_PATH)) {
+            if ($value) {
+              foreach ($entry in ($value -split ';')) {
+                if ($entry -and (Test-Path $entry)) { $roots.Add((Resolve-Path $entry).Path) }
+              }
+            }
+          }
+          foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, 'C:\LLVM', 'C:\tools\LLVM')) {
+            if ($base) {
+              $candidate = Join-Path $base 'LLVM'
+              if (Test-Path $candidate) { $roots.Add((Resolve-Path $candidate).Path) }
+            }
+          }
+          $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          $env:Path = "$machinePath;$userPath;$env:Path"
           $clang = Get-Command clang.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($clang) {
             $clangRoot = Split-Path (Split-Path $clang.Source -Parent) -Parent
-            if ($clangRoot) { $roots.Add($clangRoot) }
+            if ($clangRoot -and (Test-Path $clangRoot)) { $roots.Add((Resolve-Path $clangRoot).Path) }
+          }
+          $llvmConfig = Get-Command llvm-config.exe, llvm-config -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($llvmConfig) {
+            $reportedDir = (& $llvmConfig.Source --cmakedir 2>$null | Select-Object -First 1)
+            if ($reportedDir -and (Test-Path $reportedDir.Trim())) { $roots.Add((Resolve-Path $reportedDir.Trim()).Path) }
           }
           $llvmDir = $null
           foreach ($root in ($roots | Select-Object -Unique)) {
-            if (Test-Path $root) {
-              $candidate = Join-Path $root 'lib\cmake\llvm\LLVMConfig.cmake'
-              if (Test-Path $candidate) { $llvmDir = Split-Path $candidate -Parent; break }
-              $config = Get-ChildItem -Path $root -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-              if ($config) { $llvmDir = $config.DirectoryName; break }
+            if (-not (Test-Path $root)) { continue }
+            $direct = Join-Path $root 'LLVMConfig.cmake'
+            if (Test-Path $direct) { $llvmDir = $root; break }
+            $nested = Join-Path $root 'lib\cmake\llvm\LLVMConfig.cmake'
+            if (Test-Path $nested) { $llvmDir = Split-Path $nested -Parent; break }
+            $found = Get-ChildItem -Path $root -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $llvmDir = $found.DirectoryName; break }
+          }
+          foreach ($tool in @('clang.exe', 'clang++.exe')) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              throw "$tool is not on PATH. Restore the existing LLVM installation's bin directory in the runner environment."
             }
           }
-          if (-not $llvmDir) {
-            $llvmConfig = Get-Command llvm-config.exe, llvm-config -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($llvmConfig) { $llvmDir = (& $llvmConfig.Source --cmakedir).Trim() }
-          }
+          clang --version
           if (-not $llvmDir -or -not (Test-Path (Join-Path $llvmDir 'LLVMConfig.cmake'))) {
-            throw "LLVM CMake development files were not found. Install the LLVM.LLVM winget package with its CMake development files; searched: $($roots -join ', ')."
+            throw "LLVMConfig.cmake was not found in the existing LLVM installation. Set LLVM_DIR or LLVM_PATH to the directory containing the downloaded LLVM CMake package. No download or installation will be attempted."
           }
           "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "Using LLVM CMake package at $llvmDir"
+          Write-Host "Using existing LLVM CMake package at $llvmDir"
       - name: Install Ninja build tool
         shell: pwsh
         run: |
@@ -135,36 +177,58 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Locate winget LLVM installation
+      - name: Locate existing LLVM development files
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $roots = [System.Collections.Generic.List[string]]::new()
-          if ($env:LLVM_PATH) { $roots.Add($env:LLVM_PATH) }
-          if ($env:ProgramFiles) { $roots.Add((Join-Path $env:ProgramFiles 'LLVM')) }
+          foreach ($value in @($env:LLVM_PATH, $env:LLVM_ROOT, $env:LLVM_DIR, $env:CMAKE_PREFIX_PATH)) {
+            if ($value) {
+              foreach ($entry in ($value -split ';')) {
+                if ($entry -and (Test-Path $entry)) { $roots.Add((Resolve-Path $entry).Path) }
+              }
+            }
+          }
+          foreach ($base in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, 'C:\LLVM', 'C:\tools\LLVM')) {
+            if ($base) {
+              $candidate = Join-Path $base 'LLVM'
+              if (Test-Path $candidate) { $roots.Add((Resolve-Path $candidate).Path) }
+            }
+          }
+          $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          $env:Path = "$machinePath;$userPath;$env:Path"
           $clang = Get-Command clang.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           if ($clang) {
             $clangRoot = Split-Path (Split-Path $clang.Source -Parent) -Parent
-            if ($clangRoot) { $roots.Add($clangRoot) }
+            if ($clangRoot -and (Test-Path $clangRoot)) { $roots.Add((Resolve-Path $clangRoot).Path) }
+          }
+          $llvmConfig = Get-Command llvm-config.exe, llvm-config -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($llvmConfig) {
+            $reportedDir = (& $llvmConfig.Source --cmakedir 2>$null | Select-Object -First 1)
+            if ($reportedDir -and (Test-Path $reportedDir.Trim())) { $roots.Add((Resolve-Path $reportedDir.Trim()).Path) }
           }
           $llvmDir = $null
           foreach ($root in ($roots | Select-Object -Unique)) {
-            if (Test-Path $root) {
-              $candidate = Join-Path $root 'lib\cmake\llvm\LLVMConfig.cmake'
-              if (Test-Path $candidate) { $llvmDir = Split-Path $candidate -Parent; break }
-              $config = Get-ChildItem -Path $root -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-              if ($config) { $llvmDir = $config.DirectoryName; break }
+            if (-not (Test-Path $root)) { continue }
+            $direct = Join-Path $root 'LLVMConfig.cmake'
+            if (Test-Path $direct) { $llvmDir = $root; break }
+            $nested = Join-Path $root 'lib\cmake\llvm\LLVMConfig.cmake'
+            if (Test-Path $nested) { $llvmDir = Split-Path $nested -Parent; break }
+            $found = Get-ChildItem -Path $root -Filter LLVMConfig.cmake -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $llvmDir = $found.DirectoryName; break }
+          }
+          foreach ($tool in @('clang.exe', 'clang++.exe')) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              throw "$tool is not on PATH. Restore the existing LLVM installation's bin directory in the runner environment."
             }
           }
-          if (-not $llvmDir) {
-            $llvmConfig = Get-Command llvm-config.exe, llvm-config -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($llvmConfig) { $llvmDir = (& $llvmConfig.Source --cmakedir).Trim() }
-          }
+          clang --version
           if (-not $llvmDir -or -not (Test-Path (Join-Path $llvmDir 'LLVMConfig.cmake'))) {
-            throw "LLVM CMake development files were not found. Install the LLVM.LLVM winget package with its CMake development files; searched: $($roots -join ', ')."
+            throw "LLVMConfig.cmake was not found in the existing LLVM installation. Set LLVM_DIR or LLVM_PATH to the directory containing the downloaded LLVM CMake package. No download or installation will be attempted."
           }
           "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          Write-Host "Using LLVM CMake package at $llvmDir"
+          Write-Host "Using existing LLVM CMake package at $llvmDir"
       - name: Install Ninja build tool
         shell: pwsh
         run: |
