@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(e VERSION 1.0.0 LANGUAGES C CXX)
 
-set(SWAN_VERSION "${PROJECT_VERSION}" CACHE STRING "e compiler version")
+set(ELANG_VERSION "${PROJECT_VERSION}" CACHE STRING "e compiler version")
 
 find_program(LLVM_CONFIG_EXECUTABLE NAMES llvm-config llvm-config-21 llvm-config-20 llvm-config-19 llvm-config-18 llvm-config-17 llvm-config-16 llvm-config-15 llvm-config-14)
 if(LLVM_CONFIG_EXECUTABLE)
@@ -21,16 +21,16 @@ else()
     find_package(LLVM CONFIG REQUIRED)
 endif()
 add_definitions(${LLVM_DEFINITIONS})
-# Swan release binaries dynamically link LLVM. Users install LLVM separately.
+# e release binaries dynamically link LLVM. Users install LLVM separately.
 set(LLVM_LINK_LLVM_DYLIB ON)
-llvm_map_components_to_libnames(SWAN_LLVM_LIBS Core Support Analysis Passes native)
+llvm_map_components_to_libnames(ELANG_LLVM_LIBS Core Support Analysis Passes native)
 
-# The compiler implementation is C++17. Use the host toolchain to build swanc;
-# Swan source compilation will use LLVM APIs directly, not a compiler driver.
+# The compiler implementation is C++17. Use the host toolchain to build elang;
+# e source compilation will use LLVM APIs directly, not a compiler driver.
 
-message(STATUS "Swan version: ${SWAN_VERSION}")
-message(STATUS "Swan host C compiler: ${CMAKE_C_COMPILER}")
-message(STATUS "Swan host C++ compiler: ${CMAKE_CXX_COMPILER}")
+message(STATUS "e version: ${ELANG_VERSION}")
+message(STATUS "e host C compiler: ${CMAKE_C_COMPILER}")
+message(STATUS "e host C++ compiler: ${CMAKE_CXX_COMPILER}")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,305 +41,305 @@ find_package(Threads REQUIRED)
 
 enable_testing()
 
-add_library(swan_runtime STATIC runtime/src/memory.cpp runtime/src/event_log.cpp runtime/src/runtime_context.cpp runtime/src/channel.cpp runtime/Runtime.cpp)
-target_include_directories(swan_runtime PUBLIC
+add_library(e_runtime STATIC runtime/src/memory.cpp runtime/src/event_log.cpp runtime/src/runtime_context.cpp runtime/src/channel.cpp runtime/Runtime.cpp)
+target_include_directories(e_runtime PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/runtime/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-set_target_properties(swan_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_compile_options(swan_runtime PRIVATE -Wall -Wextra -Wpedantic)
-target_link_libraries(swan_runtime PUBLIC Threads::Threads)
+set_target_properties(e_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_compile_options(e_runtime PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(e_runtime PUBLIC Threads::Threads)
 install(DIRECTORY runtime/include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 
-add_library(swan_ui_runtime runtime/src/ui.cpp runtime/src/ui_animation.cpp)
-target_include_directories(swan_ui_runtime PUBLIC
+add_library(e_ui_runtime runtime/src/ui.cpp runtime/src/ui_animation.cpp)
+target_include_directories(e_ui_runtime PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/runtime/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_compile_options(swan_ui_runtime PRIVATE -Wall -Wextra -Wpedantic)
-set_target_properties(swan_ui_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_link_libraries(swan_ui_runtime PUBLIC swan_runtime)
+target_compile_options(e_ui_runtime PRIVATE -Wall -Wextra -Wpedantic)
+set_target_properties(e_ui_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(e_ui_runtime PUBLIC e_runtime)
 
-add_executable(swan_ui_runtime_tests tests/runtime_ui_tests.cpp)
-target_link_libraries(swan_ui_runtime_tests PRIVATE swan_ui_runtime)
-target_compile_options(swan_ui_runtime_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_ui_runtime_tests COMMAND swan_ui_runtime_tests)
+add_executable(e_ui_runtime_tests tests/runtime_ui_tests.cpp)
+target_link_libraries(e_ui_runtime_tests PRIVATE e_ui_runtime)
+target_compile_options(e_ui_runtime_tests PRIVATE -UNDEBUG)
+add_test(NAME e_ui_runtime_tests COMMAND e_ui_runtime_tests)
 
-add_executable(swan_ui_animation_tests tests/runtime_ui_animation_tests.cpp)
-target_link_libraries(swan_ui_animation_tests PRIVATE swan_ui_runtime)
-target_compile_options(swan_ui_animation_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_ui_animation_tests COMMAND swan_ui_animation_tests)
+add_executable(e_ui_animation_tests tests/runtime_ui_animation_tests.cpp)
+target_link_libraries(e_ui_animation_tests PRIVATE e_ui_runtime)
+target_compile_options(e_ui_animation_tests PRIVATE -UNDEBUG)
+add_test(NAME e_ui_animation_tests COMMAND e_ui_animation_tests)
 
-add_executable(swan_runtime_memory_tests tests/runtime_memory_tests.cpp)
-target_link_libraries(swan_runtime_memory_tests PRIVATE swan_runtime)
-target_compile_options(swan_runtime_memory_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_runtime_memory_tests COMMAND swan_runtime_memory_tests)
+add_executable(e_runtime_memory_tests tests/runtime_memory_tests.cpp)
+target_link_libraries(e_runtime_memory_tests PRIVATE e_runtime)
+target_compile_options(e_runtime_memory_tests PRIVATE -UNDEBUG)
+add_test(NAME e_runtime_memory_tests COMMAND e_runtime_memory_tests)
 
-add_executable(swan_runtime_api_tests tests/runtime_api_tests.cpp)
-target_link_libraries(swan_runtime_api_tests PRIVATE swan_runtime)
-target_compile_options(swan_runtime_api_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_runtime_api_tests COMMAND swan_runtime_api_tests)
+add_executable(e_runtime_api_tests tests/runtime_api_tests.cpp)
+target_link_libraries(e_runtime_api_tests PRIVATE e_runtime)
+target_compile_options(e_runtime_api_tests PRIVATE -UNDEBUG)
+add_test(NAME e_runtime_api_tests COMMAND e_runtime_api_tests)
 
-add_executable(swan_runtime_event_log_tests tests/runtime_event_log_tests.cpp)
-target_link_libraries(swan_runtime_event_log_tests PRIVATE swan_runtime)
-target_compile_options(swan_runtime_event_log_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_runtime_event_log_tests COMMAND swan_runtime_event_log_tests)
+add_executable(e_runtime_event_log_tests tests/runtime_event_log_tests.cpp)
+target_link_libraries(e_runtime_event_log_tests PRIVATE e_runtime)
+target_compile_options(e_runtime_event_log_tests PRIVATE -UNDEBUG)
+add_test(NAME e_runtime_event_log_tests COMMAND e_runtime_event_log_tests)
 
-add_executable(swan_runtime_context_tests tests/runtime_context_tests.cpp)
-target_link_libraries(swan_runtime_context_tests PRIVATE swan_runtime)
-target_compile_options(swan_runtime_context_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_runtime_context_tests COMMAND swan_runtime_context_tests)
-set_tests_properties(swan_runtime_context_tests PROPERTIES TIMEOUT 30)
+add_executable(e_runtime_context_tests tests/runtime_context_tests.cpp)
+target_link_libraries(e_runtime_context_tests PRIVATE e_runtime)
+target_compile_options(e_runtime_context_tests PRIVATE -UNDEBUG)
+add_test(NAME e_runtime_context_tests COMMAND e_runtime_context_tests)
+set_tests_properties(e_runtime_context_tests PROPERTIES TIMEOUT 30)
 
-add_library(swanc_lexer
+add_library(elang_lexer
     elang/src/Lexer.cpp
 )
-target_include_directories(swanc_lexer PUBLIC
+target_include_directories(elang_lexer PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_compile_options(swanc_lexer PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(elang_lexer PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(swan_macro_expansion elang/src/MacroExpansion.cpp)
-target_include_directories(swan_macro_expansion PUBLIC
+add_library(e_macro_expansion elang/src/MacroExpansion.cpp)
+target_include_directories(e_macro_expansion PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(swan_macro_expansion PUBLIC swanc_lexer)
-target_compile_options(swan_macro_expansion PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(e_macro_expansion PUBLIC elang_lexer)
+target_compile_options(e_macro_expansion PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(swanc_parser elang/src/Parser.cpp)
-target_include_directories(swanc_parser PUBLIC
+add_library(elang_parser elang/src/Parser.cpp)
+target_include_directories(elang_parser PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(swanc_parser PUBLIC swanc_lexer)
-target_compile_options(swanc_parser PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(elang_parser PUBLIC elang_lexer)
+target_compile_options(elang_parser PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(swanc_semantic elang/src/SemanticAnalyzer.cpp elang/src/TraitResolution.cpp)
-target_include_directories(swanc_semantic PUBLIC
+add_library(elang_semantic elang/src/SemanticAnalyzer.cpp elang/src/TraitResolution.cpp)
+target_include_directories(elang_semantic PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(swanc_semantic PUBLIC swanc_parser)
-target_compile_options(swanc_semantic PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(elang_semantic PUBLIC elang_parser)
+target_compile_options(elang_semantic PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(swanc_ir
+add_library(elang_ir
     elang/src/IR.cpp
 )
 
-target_include_directories(swanc_ir PUBLIC
+target_include_directories(elang_ir PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-target_link_libraries(swanc_ir PUBLIC swanc_semantic)
+target_link_libraries(elang_ir PUBLIC elang_semantic)
 
-target_compile_options(swanc_ir PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(elang_ir PRIVATE -Wall -Wextra -Wpedantic)
 
-add_library(swanc_optimizer elang/src/Optimizer.cpp)
-target_include_directories(swanc_optimizer PUBLIC
+add_library(elang_optimizer elang/src/Optimizer.cpp)
+target_include_directories(elang_optimizer PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(swanc_optimizer PUBLIC swanc_ir)
-target_compile_options(swanc_optimizer PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(elang_optimizer PUBLIC elang_ir)
+target_compile_options(elang_optimizer PRIVATE -Wall -Wextra -Wpedantic)
 
 # Native code generation is implemented exclusively by the LLVM backend.
 
-add_executable(swanc_ir_optimizer_tests tests/ir_optimizer_tests.cpp)
-target_link_libraries(swanc_ir_optimizer_tests PRIVATE swanc_optimizer)
-target_compile_options(swanc_ir_optimizer_tests PRIVATE -UNDEBUG)
-add_test(NAME swanc_ir_optimizer_tests COMMAND swanc_ir_optimizer_tests)
+add_executable(elang_ir_optimizer_tests tests/ir_optimizer_tests.cpp)
+target_link_libraries(elang_ir_optimizer_tests PRIVATE elang_optimizer)
+target_compile_options(elang_ir_optimizer_tests PRIVATE -UNDEBUG)
+add_test(NAME elang_ir_optimizer_tests COMMAND elang_ir_optimizer_tests)
 
-add_library(swanc_compiler elang/src/Compiler.cpp)
-target_include_directories(swanc_compiler PUBLIC
+add_library(elang_compiler elang/src/Compiler.cpp)
+target_include_directories(elang_compiler PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_link_libraries(swanc_compiler PUBLIC swanc_optimizer swan_macro_expansion)
-target_compile_options(swanc_compiler PRIVATE -Wall -Wextra -Wpedantic)
-target_compile_definitions(swanc_compiler PRIVATE
-    SWAN_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/stdlib"
-    SWAN_INSTALL_STDLIB_DIR="${CMAKE_INSTALL_FULL_DATADIR}/swan/stdlib"
+target_link_libraries(elang_compiler PUBLIC elang_optimizer e_macro_expansion)
+target_compile_options(elang_compiler PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_definitions(elang_compiler PRIVATE
+    ELANG_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/stdlib"
+    ELANG_INSTALL_STDLIB_DIR="${CMAKE_INSTALL_FULL_DATADIR}/e/stdlib"
 )
 
-add_executable(swan-lex elang/tools/swan-lex.cpp)
-target_link_libraries(swan-lex PRIVATE swanc_lexer)
-target_compile_definitions(swan-lex PRIVATE SWAN_VERSION="${SWAN_VERSION}")
+add_executable(elang-lex elang/tools/elang-lex.cpp)
+target_link_libraries(elang-lex PRIVATE elang_lexer)
+target_compile_definitions(elang-lex PRIVATE ELANG_VERSION="${ELANG_VERSION}")
 
-add_executable(swanc elang/tools/swanc.cpp)
-target_link_libraries(swanc PRIVATE swanc_compiler)
-target_compile_definitions(swanc PRIVATE SWAN_VERSION="${SWAN_VERSION}")
-add_dependencies(swanc swan_runtime swan_ui_runtime)
-target_compile_definitions(swanc PRIVATE
-    SWAN_RUNTIME_LIBRARY_PATH="$<TARGET_FILE:swan_runtime>"
-    SWAN_INSTALL_RUNTIME_LIBRARY_PATH="${CMAKE_INSTALL_FULL_LIBDIR}/${CMAKE_STATIC_LIBRARY_PREFIX}swan_runtime${CMAKE_STATIC_LIBRARY_SUFFIX}"
-    SWAN_RUNTIME_LIBRARY_FILENAME="$<TARGET_FILE_NAME:swan_runtime>"
-    SWAN_UI_RUNTIME_LIBRARY_PATH="$<TARGET_FILE:swan_ui_runtime>"
-    SWAN_UI_RUNTIME_LIBRARY_FILENAME="$<TARGET_FILE_NAME:swan_ui_runtime>"
-    SWAN_INSTALL_LIBDIR="${CMAKE_INSTALL_LIBDIR}"
+add_executable(elang elang/tools/elang.cpp)
+target_link_libraries(elang PRIVATE elang_compiler)
+target_compile_definitions(elang PRIVATE ELANG_VERSION="${ELANG_VERSION}")
+add_dependencies(elang e_runtime e_ui_runtime)
+target_compile_definitions(elang PRIVATE
+    ELANG_RUNTIME_LIBRARY_PATH="$<TARGET_FILE:e_runtime>"
+    ELANG_INSTALL_RUNTIME_LIBRARY_PATH="${CMAKE_INSTALL_FULL_LIBDIR}/${CMAKE_STATIC_LIBRARY_PREFIX}e_runtime${CMAKE_STATIC_LIBRARY_SUFFIX}"
+    ELANG_RUNTIME_LIBRARY_FILENAME="$<TARGET_FILE_NAME:e_runtime>"
+    ELANG_UI_RUNTIME_LIBRARY_PATH="$<TARGET_FILE:e_ui_runtime>"
+    ELANG_UI_RUNTIME_LIBRARY_FILENAME="$<TARGET_FILE_NAME:e_ui_runtime>"
+    ELANG_INSTALL_LIBDIR="${CMAKE_INSTALL_LIBDIR}"
 )
 
-add_executable(swanc_compiler_tests tests/compiler_tests.cpp)
-target_link_libraries(swanc_compiler_tests PRIVATE swanc_compiler)
-target_compile_options(swanc_compiler_tests PRIVATE -UNDEBUG)
-target_compile_definitions(swanc_compiler_tests PRIVATE
-    SWAN_TEST_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/stdlib"
+add_executable(elang_compiler_tests tests/compiler_tests.cpp)
+target_link_libraries(elang_compiler_tests PRIVATE elang_compiler)
+target_compile_options(elang_compiler_tests PRIVATE -UNDEBUG)
+target_compile_definitions(elang_compiler_tests PRIVATE
+    ELANG_TEST_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/stdlib"
 )
-add_test(NAME swanc_compiler_tests COMMAND swanc_compiler_tests)
+add_test(NAME elang_compiler_tests COMMAND elang_compiler_tests)
 
-add_executable(swanc_lexer_tests tests/lexer_tests.cpp)
-target_link_libraries(swanc_lexer_tests PRIVATE swanc_lexer)
-target_compile_options(swanc_lexer_tests PRIVATE -UNDEBUG)
-add_test(NAME swanc_lexer_tests COMMAND swanc_lexer_tests)
+add_executable(elang_lexer_tests tests/lexer_tests.cpp)
+target_link_libraries(elang_lexer_tests PRIVATE elang_lexer)
+target_compile_options(elang_lexer_tests PRIVATE -UNDEBUG)
+add_test(NAME elang_lexer_tests COMMAND elang_lexer_tests)
 
-add_executable(swanc_semantic_tests tests/semantic_tests.cpp)
-target_link_libraries(swanc_semantic_tests PRIVATE swanc_semantic)
-target_compile_options(swanc_semantic_tests PRIVATE -UNDEBUG)
-add_test(NAME swanc_semantic_tests COMMAND swanc_semantic_tests)
+add_executable(elang_semantic_tests tests/semantic_tests.cpp)
+target_link_libraries(elang_semantic_tests PRIVATE elang_semantic)
+target_compile_options(elang_semantic_tests PRIVATE -UNDEBUG)
+add_test(NAME elang_semantic_tests COMMAND elang_semantic_tests)
 
-add_executable(swanc_ir_tests tests/ir_tests.cpp)
+add_executable(elang_ir_tests tests/ir_tests.cpp)
 
-target_link_libraries(swanc_ir_tests PRIVATE swanc_ir)
+target_link_libraries(elang_ir_tests PRIVATE elang_ir)
 
-target_compile_options(swanc_ir_tests PRIVATE -UNDEBUG)
+target_compile_options(elang_ir_tests PRIVATE -UNDEBUG)
 
-add_test(NAME swanc_ir_tests COMMAND swanc_ir_tests)
+add_test(NAME elang_ir_tests COMMAND elang_ir_tests)
 
-add_executable(swanc_parser_smoke tests/parser_smoke.cpp)
-target_link_libraries(swanc_parser_smoke PRIVATE swanc_parser)
-target_compile_options(swanc_parser_smoke PRIVATE -UNDEBUG)
-add_test(NAME swanc_parser_smoke COMMAND swanc_parser_smoke)
+add_executable(elang_parser_smoke tests/parser_smoke.cpp)
+target_link_libraries(elang_parser_smoke PRIVATE elang_parser)
+target_compile_options(elang_parser_smoke PRIVATE -UNDEBUG)
+add_test(NAME elang_parser_smoke COMMAND elang_parser_smoke)
 
 # Exercise the actual command-line programs, not only their underlying libraries.
-add_test(NAME swanc_valid_source
-    COMMAND swanc ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.swan
+add_test(NAME elang_valid_source
+    COMMAND elang ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
 )
-add_test(NAME swanc_swanui_import
+add_test(NAME elang_eui_import
     COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:swanc>
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/swanui_smoke.swan
-        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/swanui_smoke_test.exe
+        -DPROGRAM=$<TARGET_FILE:elang>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/eui_smoke.e
+        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/eui_smoke_test.exe
         -DSTDLIB=${CMAKE_CURRENT_SOURCE_DIR}/stdlib
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/swanui_smoke_test.cmake
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/eui_smoke_test.cmake
 )
-add_test(NAME swanc_std_sort
+add_test(NAME elang_std_sort
     COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:swanc>
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/std_sort.swan
+        -DPROGRAM=$<TARGET_FILE:elang>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/std_sort.e
         -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/std_sort_test.exe
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/std_sort_test.cmake
 )
-add_test(NAME swanc_multiple_sources
-    COMMAND swanc
-        ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.swan
-        ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.swan
+add_test(NAME elang_multiple_sources
+    COMMAND elang
+        ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
+        ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
 )
-add_test(NAME swanc_invalid_source
+add_test(NAME elang_invalid_source
     COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:swanc>
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/invalid.swan
+        -DPROGRAM=$<TARGET_FILE:elang>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/invalid.e
         -DEXPECTED_EXIT=1
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
 )
-add_test(NAME swanc_missing_file
+add_test(NAME elang_missing_file
     COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:swanc>
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/does-not-exist.swan
+        -DPROGRAM=$<TARGET_FILE:elang>
+        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/does-not-exist.e
         -DEXPECTED_EXIT=2
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
 )
-add_test(NAME swanc_rejects_c_emission
+add_test(NAME elang_rejects_c_emission
     COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:swanc>
+        -DPROGRAM=$<TARGET_FILE:elang>
         -DSOURCE=--emit-c
         -DEXPECTED_EXIT=2
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
 )
-add_test(NAME swanc_version COMMAND swanc --version)
-set_tests_properties(swanc_version PROPERTIES PASS_REGULAR_EXPRESSION "swanc ${SWAN_VERSION}")
-add_test(NAME swanc_help COMMAND swanc --help)
-set_tests_properties(swanc_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: swanc")
-add_test(NAME swan_lex_version COMMAND swan-lex --version)
-set_tests_properties(swan_lex_version PROPERTIES PASS_REGULAR_EXPRESSION "swan-lex ${SWAN_VERSION}")
-add_test(NAME swan_lex_help COMMAND swan-lex --help)
-set_tests_properties(swan_lex_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: swan-lex")
-add_test(NAME swan_lex_unknown_option
+add_test(NAME elang_version COMMAND elang --version)
+set_tests_properties(elang_version PROPERTIES PASS_REGULAR_EXPRESSION "elang ${ELANG_VERSION}")
+add_test(NAME elang_help COMMAND elang --help)
+set_tests_properties(elang_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: elang")
+add_test(NAME e_lex_version COMMAND elang-lex --version)
+set_tests_properties(e_lex_version PROPERTIES PASS_REGULAR_EXPRESSION "elang-lex ${ELANG_VERSION}")
+add_test(NAME e_lex_help COMMAND elang-lex --help)
+set_tests_properties(e_lex_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: elang-lex")
+add_test(NAME e_lex_unknown_option
     COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:swan-lex>
+        -DPROGRAM=$<TARGET_FILE:elang-lex>
         -DSOURCE=--unknown
         -DEXPECTED_EXIT=2
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
 )
 
 
-option(SWAN_ENABLE_FUZZING "Build the libFuzzer lexer and parser targets" OFF)
-if(SWAN_ENABLE_FUZZING)
+option(ELANG_ENABLE_FUZZING "Build the libFuzzer lexer and parser targets" OFF)
+if(ELANG_ENABLE_FUZZING)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-        message(FATAL_ERROR "SWAN_ENABLE_FUZZING requires Clang with libFuzzer support.")
+        message(FATAL_ERROR "ELANG_ENABLE_FUZZING requires Clang with libFuzzer support.")
     endif()
 
-    target_compile_options(swanc_lexer PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer)
-    target_compile_options(swanc_parser PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer)
+    target_compile_options(elang_lexer PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer)
+    target_compile_options(elang_parser PRIVATE -fsanitize=fuzzer-no-link,address,undefined -fno-omit-frame-pointer)
 
-    add_executable(swanc_lexer_fuzz tests/lexer_fuzz.cpp)
-    target_link_libraries(swanc_lexer_fuzz PRIVATE swanc_lexer)
-    target_compile_options(swanc_lexer_fuzz PRIVATE
+    add_executable(elang_lexer_fuzz tests/lexer_fuzz.cpp)
+    target_link_libraries(elang_lexer_fuzz PRIVATE elang_lexer)
+    target_compile_options(elang_lexer_fuzz PRIVATE
         -fsanitize=fuzzer,address,undefined
         -fno-omit-frame-pointer
         -Wall -Wextra -Wpedantic
     )
-    target_link_options(swanc_lexer_fuzz PRIVATE
+    target_link_options(elang_lexer_fuzz PRIVATE
         -fsanitize=fuzzer,address,undefined
     )
 
-    add_executable(swanc_parser_fuzz tests/parser_fuzz.cpp)
-    target_link_libraries(swanc_parser_fuzz PRIVATE swanc_parser swanc_lexer)
-    target_compile_options(swanc_parser_fuzz PRIVATE
+    add_executable(elang_parser_fuzz tests/parser_fuzz.cpp)
+    target_link_libraries(elang_parser_fuzz PRIVATE elang_parser elang_lexer)
+    target_compile_options(elang_parser_fuzz PRIVATE
         -fsanitize=fuzzer,address,undefined
         -fno-omit-frame-pointer
         -Wall -Wextra -Wpedantic
     )
-    target_link_options(swanc_parser_fuzz PRIVATE
+    target_link_options(elang_parser_fuzz PRIVATE
         -fsanitize=fuzzer,address,undefined
     )
 endif()
 
-install(TARGETS swan_ui_runtime swanc_lexer swan_macro_expansion swanc_parser swanc_semantic swanc_ir swanc_optimizer swanc_compiler swan_runtime swan-lex swanc
+install(TARGETS e_ui_runtime elang_lexer e_macro_expansion elang_parser elang_semantic elang_ir elang_optimizer elang_compiler e_runtime elang-lex elang
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 install(DIRECTORY elang/include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(DIRECTORY runtime/include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
-install(DIRECTORY stdlib/ DESTINATION ${CMAKE_INSTALL_DATADIR}/swan/stdlib)
+install(DIRECTORY stdlib/ DESTINATION ${CMAKE_INSTALL_DATADIR}/e/stdlib)
 install(FILES LICENSE DESTINATION .)
 install(FILES README.md LEARNING_GUIDE.md docs/binary-releases.md runtime/README.md
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/swan
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/e
 )
 
 # Relocatable runtime lookup for extracted release archives.
 if(APPLE)
-    set_target_properties(swanc PROPERTIES INSTALL_RPATH "@loader_path/../${CMAKE_INSTALL_LIBDIR}")
+    set_target_properties(elang PROPERTIES INSTALL_RPATH "@loader_path/../${CMAKE_INSTALL_LIBDIR}")
 elseif(UNIX)
-    set_target_properties(swanc PROPERTIES INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+    set_target_properties(elang PROPERTIES INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
 endif()
 
 # SIL optimizer is independently buildable and testable.
-add_library(swan_sil_optimizer
+add_library(e_sil_optimizer
     elang/src/SIL.cpp
     elang/src/PipelineStage.cpp
 )
-target_include_directories(swan_sil_optimizer PUBLIC
+target_include_directories(e_sil_optimizer PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_compile_options(swan_sil_optimizer PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_options(e_sil_optimizer PRIVATE -Wall -Wextra -Wpedantic)
 
 # Modular compiler pipeline stages. Each input-bearing API performs the corresponding
 # lowering, analysis, verification, optimization, or backend operation.
-add_library(swan_compiler_pipeline
+add_library(e_compiler_pipeline
     elang/src/SourceManagerAndModuleResolver.cpp
     elang/src/HIR.cpp
     elang/src/THIR.cpp
@@ -357,72 +357,72 @@ add_library(swan_compiler_pipeline
     elang/src/Emitter.cpp
     elang/src/PassManager.cpp
 )
-target_include_directories(swan_compiler_pipeline PUBLIC
+target_include_directories(e_compiler_pipeline PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/elang/include>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
-target_include_directories(swan_compiler_pipeline SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS})
-target_compile_options(swan_compiler_pipeline PRIVATE -Wall -Wextra -Wpedantic)
-target_compile_definitions(swan_compiler_pipeline PRIVATE SWAN_HAS_LLVM=1)
-target_link_libraries(swan_compiler_pipeline PUBLIC ${SWAN_LLVM_LIBS} swan_sil_optimizer swanc_ir)
-target_link_libraries(swanc_compiler PUBLIC swan_compiler_pipeline)
+target_include_directories(e_compiler_pipeline SYSTEM PUBLIC ${LLVM_INCLUDE_DIRS})
+target_compile_options(e_compiler_pipeline PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_definitions(e_compiler_pipeline PRIVATE ELANG_HAS_LLVM=1)
+target_link_libraries(e_compiler_pipeline PUBLIC ${ELANG_LLVM_LIBS} e_sil_optimizer elang_ir)
+target_link_libraries(elang_compiler PUBLIC e_compiler_pipeline)
 
-add_executable(swan_llvm_ir_tests tests/llvm_ir_tests.cpp)
-target_link_libraries(swan_llvm_ir_tests PRIVATE swan_compiler_pipeline)
-target_compile_options(swan_llvm_ir_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_llvm_ir_tests COMMAND swan_llvm_ir_tests)
+add_executable(e_llvm_ir_tests tests/llvm_ir_tests.cpp)
+target_link_libraries(e_llvm_ir_tests PRIVATE e_compiler_pipeline)
+target_compile_options(e_llvm_ir_tests PRIVATE -UNDEBUG)
+add_test(NAME e_llvm_ir_tests COMMAND e_llvm_ir_tests)
 
 
-add_executable(swan_macro_expansion_tests tests/macro_expansion_tests.cpp)
-target_link_libraries(swan_macro_expansion_tests PRIVATE swan_macro_expansion swanc_parser)
-target_compile_options(swan_macro_expansion_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_macro_expansion_tests COMMAND swan_macro_expansion_tests)
+add_executable(e_macro_expansion_tests tests/macro_expansion_tests.cpp)
+target_link_libraries(e_macro_expansion_tests PRIVATE e_macro_expansion elang_parser)
+target_compile_options(e_macro_expansion_tests PRIVATE -UNDEBUG)
+add_test(NAME e_macro_expansion_tests COMMAND e_macro_expansion_tests)
 
-add_executable(swan_source_manager_tests tests/source_manager_tests.cpp)
-target_link_libraries(swan_source_manager_tests PRIVATE swan_compiler_pipeline)
-target_compile_options(swan_source_manager_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_source_manager_tests COMMAND swan_source_manager_tests)
+add_executable(e_source_manager_tests tests/source_manager_tests.cpp)
+target_link_libraries(e_source_manager_tests PRIVATE e_compiler_pipeline)
+target_compile_options(e_source_manager_tests PRIVATE -UNDEBUG)
+add_test(NAME e_source_manager_tests COMMAND e_source_manager_tests)
 
-add_executable(swan_module_resolver_tests tests/module_resolver_tests.cpp)
-target_link_libraries(swan_module_resolver_tests PRIVATE swan_compiler_pipeline)
-target_compile_options(swan_module_resolver_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_module_resolver_tests COMMAND swan_module_resolver_tests)
+add_executable(e_module_resolver_tests tests/module_resolver_tests.cpp)
+target_link_libraries(e_module_resolver_tests PRIVATE e_compiler_pipeline)
+target_compile_options(e_module_resolver_tests PRIVATE -UNDEBUG)
+add_test(NAME e_module_resolver_tests COMMAND e_module_resolver_tests)
 
-add_executable(swan_monomorphization_tests tests/monomorphization_tests.cpp)
-target_link_libraries(swan_monomorphization_tests PRIVATE swan_compiler_pipeline)
-target_compile_options(swan_monomorphization_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_monomorphization_tests COMMAND swan_monomorphization_tests)
+add_executable(e_monomorphization_tests tests/monomorphization_tests.cpp)
+target_link_libraries(e_monomorphization_tests PRIVATE e_compiler_pipeline)
+target_compile_options(e_monomorphization_tests PRIVATE -UNDEBUG)
+add_test(NAME e_monomorphization_tests COMMAND e_monomorphization_tests)
 
-add_executable(swan_sil_optimizer_tests tests/sil_optimizer_tests.cpp)
-target_link_libraries(swan_sil_optimizer_tests PRIVATE swan_sil_optimizer)
-target_compile_options(swan_sil_optimizer_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_sil_optimizer_tests COMMAND swan_sil_optimizer_tests)
+add_executable(e_sil_optimizer_tests tests/sil_optimizer_tests.cpp)
+target_link_libraries(e_sil_optimizer_tests PRIVATE e_sil_optimizer)
+target_compile_options(e_sil_optimizer_tests PRIVATE -UNDEBUG)
+add_test(NAME e_sil_optimizer_tests COMMAND e_sil_optimizer_tests)
 
-add_executable(swan_mir_tests tests/mir_tests.cpp)
-target_link_libraries(swan_mir_tests PRIVATE swan_compiler_pipeline)
-target_compile_options(swan_mir_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_mir_tests COMMAND swan_mir_tests)
+add_executable(e_mir_tests tests/mir_tests.cpp)
+target_link_libraries(e_mir_tests PRIVATE e_compiler_pipeline)
+target_compile_options(e_mir_tests PRIVATE -UNDEBUG)
+add_test(NAME e_mir_tests COMMAND e_mir_tests)
 
-add_executable(swan_compiler_pipeline_tests tests/pipeline_skeleton_tests.cpp)
-target_link_libraries(swan_compiler_pipeline_tests PRIVATE swan_compiler_pipeline swanc_semantic)
-target_compile_options(swan_compiler_pipeline_tests PRIVATE -UNDEBUG)
-add_test(NAME swan_compiler_pipeline_tests COMMAND swan_compiler_pipeline_tests)
+add_executable(e_compiler_pipeline_tests tests/pipeline_skeleton_tests.cpp)
+target_link_libraries(e_compiler_pipeline_tests PRIVATE e_compiler_pipeline elang_semantic)
+target_compile_options(e_compiler_pipeline_tests PRIVATE -UNDEBUG)
+add_test(NAME e_compiler_pipeline_tests COMMAND e_compiler_pipeline_tests)
 
-install(TARGETS swan_sil_optimizer swan_compiler_pipeline
+install(TARGETS e_sil_optimizer e_compiler_pipeline
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
 )
 
 
-option(SWAN_ENABLE_RUNTIME_SANITIZERS
-    "Build the Swan runtime and its tests with AddressSanitizer and UndefinedBehaviorSanitizer"
+option(ELANG_ENABLE_RUNTIME_SANITIZERS
+    "Build the e runtime and its tests with AddressSanitizer and UndefinedBehaviorSanitizer"
     OFF
 )
-if(SWAN_ENABLE_RUNTIME_SANITIZERS)
+if(ELANG_ENABLE_RUNTIME_SANITIZERS)
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
         message(FATAL_ERROR "Runtime sanitizers require Clang or GCC.")
     endif()
-    foreach(target swan_runtime swan_runtime_memory_tests swan_runtime_api_tests swan_runtime_event_log_tests swan_runtime_context_tests swan_ui_runtime swan_ui_runtime_tests swan_ui_animation_tests)
+    foreach(target e_runtime e_runtime_memory_tests e_runtime_api_tests e_runtime_event_log_tests e_runtime_context_tests e_ui_runtime e_ui_runtime_tests e_ui_animation_tests)
         target_compile_options(${target} PRIVATE
             -fsanitize=address,undefined
             -fno-omit-frame-pointer

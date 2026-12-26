@@ -1,4 +1,4 @@
-# Swan source files use the Swan language classification once GitHub Linguist
+# e source files use the e language classification once GitHub Linguist
 # includes the language. Until upstream support is deployed, GitHub may continue
-# to classify .swan files as plain text.
-*.swan linguist-language=Swan
+# to classify .e files as plain text.
+*.e linguist-language=e

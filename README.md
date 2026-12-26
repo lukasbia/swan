@@ -1,6 +1,6 @@
 # e
 
-e is an indentation-based, statically typed programming language for building applications and systems software. Its compiler is **`swanc`**, and source files currently use the **`.swan`** extension.
+e is an indentation-based, statically typed programming language for building applications and systems software. Its compiler is **`elang`**, and source files currently use the **`.e`** extension.
 
 ## Why choose e?
 
@@ -8,18 +8,18 @@ e is an indentation-based, statically typed programming language for building ap
 - **A typed foundation:** parsing, semantic analysis, typed intermediate representations, and verification are distinct compiler stages.
 - **Ownership-aware execution:** lifetime analysis, borrowing, and deterministic cleanup are built into the compiler architecture.
 - **Structured optimization:** transformations operate on explicit representations and are checked at stage boundaries.
-- **Native compilation:** `swanc` lowers e IR directly through LLVM to native object code and executables; it does not transpile e source into C.
+- **Native compilation:** `elang` lowers e IR directly through LLVM to native object code and executables; it does not transpile e source into C.
 - **Application and systems scope:** e is designed to support application interfaces alongside performance-sensitive components.
 
 ## Compiler
 
 ```sh
-swanc program.swan
-swanc --version
-swanc --help
+elang program.e
+elang --version
+elang --help
 ```
 
-The lexer utility is `swan-lex`.
+The lexer utility is `elang-lex`.
 
 ## Binary releases
 
