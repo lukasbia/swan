@@ -35,17 +35,7 @@ jobs:
           $header = $null
           foreach ($root in $roots) {
             $match = Get-ChildItem -Path $root -Filter Module.h -File -Recurse -ErrorAction SilentlyContinue |
-              Where-Object { $_.FullName -match '[\\/]llvm[\\/]IR[\\/]Module\.h      - name: Run complete test suite
-        shell: pwsh
-        run: ./toolchain/test.ps1 -BuildDir build
-      - name: Configure and build runtime sanitizer tests
-        shell: pwsh
-        run: |
-          ./toolchain/build.ps1 -BuildDir build-runtime-sanitized -Configuration Debug -Sanitizers -Targets @('e_runtime_memory_tests','e_runtime_api_tests','e_ui_runtime_tests','e_ui_animation_tests')
-      - name: Run runtime sanitizer tests
-        shell: pwsh
-        run: ./toolchain/test.ps1 -BuildDir build-runtime-sanitized -Filter 'e_(runtime_(memory|api)_tests|ui_(runtime|animation)_tests)'
- } |
+              Where-Object { $_.FullName -match '[\\/]llvm[\\/]IR[\\/]Module\.h$' } |
               Select-Object -First 1
             if ($match) { $header = $match; break }
           }
