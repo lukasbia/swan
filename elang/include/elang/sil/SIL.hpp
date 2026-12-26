@@ -63,7 +63,7 @@ struct Function {
     std::vector<BasicBlock> blocks;
     ValueId nextValue{1};
 };
-struct Module { std::string name{"swan.sil"}; std::vector<Function> functions; };
+struct Module { std::string name{"e.sil"}; std::vector<Function> functions; };
 struct Diagnostic { std::string message; std::string function; BlockId block{InvalidBlock}; ValueId value{InvalidValue}; };
 struct VerificationResult {
     std::vector<Diagnostic> diagnostics;

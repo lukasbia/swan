@@ -899,9 +899,9 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
                         storageType(mirModule, local), local.symbol
                     });
                     foundAllocation = true;
-                    requiredRuntimeFunctions.insert("__swan_allocate");
+                    requiredRuntimeFunctions.insert("__e_allocate");
                     if (localFacts.needsDrop)
-                        requiredRuntimeFunctions.insert("__swan_release");
+                        requiredRuntimeFunctions.insert("__e_release");
                     break;
                 }
                 if (foundAllocation) break;
@@ -953,7 +953,7 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
             }
             edgeReleases.push_back(
                 {operation.function, operation.block, operation.edgeTarget, local->sourceValue});
-            requiredRuntimeFunctions.insert("__swan_release");
+            requiredRuntimeFunctions.insert("__e_release");
             continue;
         }
         if (operation.sourceInstructionIndex == static_cast<std::size_t>(-1)) {
@@ -968,7 +968,7 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
             appendRuntimeCall(operation.function, operation.block,
                               operation.sourceInstructionIndex,
                               operation.kind == InternalOperationKind::Retain
-                                  ? "__swan_retain" : "__swan_release",
+                                  ? "__e_retain" : "__e_release",
                               local->sourceValue);
             continue;
         }
@@ -1001,7 +1001,7 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
         case ir::TypeKind::Aggregate:
         case ir::TypeKind::Enum:
             appendRuntimeCall(operation.function, operation.block,
-                              operation.sourceInstructionIndex, "__swan_release", objectValue);
+                              operation.sourceInstructionIndex, "__e_release", objectValue);
             break;
         default:
             break;
@@ -1029,7 +1029,7 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
     for (const auto& runtimeName : requiredRuntimeFunctions) {
         auto existing = std::find_if(output.functions.begin(), output.functions.end(),
             [&](const ir::Function& function) { return function.name == runtimeName; });
-        const bool allocator = runtimeName == "__swan_allocate";
+        const bool allocator = runtimeName == "__e_allocate";
         const ir::Type expectedReturn = allocator
             ? ir::Type{ir::TypeKind::Pointer, "ptr"}
             : ir::Type{ir::TypeKind::Void, "void"};
@@ -1073,9 +1073,9 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
     }
     if (!result.diagnostics.empty()) return result;
 
-    const auto allocatorSymbol = runtimeSymbols.find("__swan_allocate");
+    const auto allocatorSymbol = runtimeSymbols.find("__e_allocate");
     if (!heapAllocations.empty() && allocatorSymbol == runtimeSymbols.end()) {
-        result.diagnostics.push_back({"heap storage has no __swan_allocate runtime declaration", {}});
+        result.diagnostics.push_back({"heap storage has no __e_allocate runtime declaration", {}});
         return result;
     }
     std::unordered_map<std::string, ir::SymbolId> dropFunctionSymbols;
@@ -1091,7 +1091,7 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
         for (unsigned char ch : allocation.type.name)
             suffix.push_back(std::isalnum(ch) ? static_cast<char>(ch) : '_');
         if (suffix.empty()) suffix = "opaque";
-        std::string name = "__swan_drop_" + suffix;
+        std::string name = "__e_drop_" + suffix;
         const auto generatedName = generatedDropNameKeys.find(name);
         if (generatedName != generatedDropNameKeys.end() &&
             generatedName->second != key) {
@@ -1145,9 +1145,9 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
         loadStorage.text = "stored_value";
         entry.instructions.push_back(std::move(loadStorage));
 
-        auto releaseSymbol = runtimeSymbols.find("__swan_release");
+        auto releaseSymbol = runtimeSymbols.find("__e_release");
         if (releaseSymbol == runtimeSymbols.end()) {
-            result.diagnostics.push_back({"CMM drop function requires __swan_release",
+            result.diagnostics.push_back({"CMM drop function requires __e_release",
                                           allocation.function, allocation.block});
             return ir::InvalidSymbol;
         }
@@ -1156,7 +1156,7 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
             call.opcode = ir::Opcode::Call;
             call.type = {ir::TypeKind::Void, "void"};
             call.operands = {value};
-            call.text = "__swan_release";
+            call.text = "__e_release";
             call.symbol = releaseSymbol->second;
             entry.instructions.push_back(std::move(call));
         };
@@ -1250,7 +1250,7 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
         original.opcode = ir::Opcode::Call;
         original.type = {ir::TypeKind::Pointer, "ptr"};
         original.operands = {sizeValue, dropValue};
-        original.text = "__swan_allocate";
+        original.text = "__e_allocate";
         original.symbol = allocatorSymbol->second;
         original.storageSymbol = allocation.storageSymbol;
     }
@@ -1328,9 +1328,9 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
                                           edge.function, edge.predecessor});
             continue;
         }
-        const auto releaseSymbol = runtimeSymbols.find("__swan_release");
+        const auto releaseSymbol = runtimeSymbols.find("__e_release");
         if (releaseSymbol == runtimeSymbols.end()) {
-            result.diagnostics.push_back({"CMM edge cleanup has no __swan_release declaration",
+            result.diagnostics.push_back({"CMM edge cleanup has no __e_release declaration",
                                           edge.function, edge.predecessor});
             continue;
         }
@@ -1379,7 +1379,7 @@ LoweringResult Lowering::apply(const mir::Module& mirModule, const Plan& plan,
             call.opcode = ir::Opcode::Call;
             call.type = {ir::TypeKind::Void, "void"};
             call.operands = {release.value};
-            call.text = "__swan_release";
+            call.text = "__e_release";
             call.symbol = releaseSymbol->second;
             cleanup.instructions.push_back(std::move(call));
         }

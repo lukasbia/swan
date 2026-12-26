@@ -1966,7 +1966,7 @@ GenerationResult IRGenerator::generate(
     }
 
     FunctionBuilder initializer(
-        "__swan_module_init",
+        "__e_module_init",
         makeType(TypeKind::Void, "void"),
         false,
         false,

@@ -22,7 +22,7 @@ bool identifierContinue(unsigned char c) noexcept {
     return c == '_' || std::isalnum(c) || c >= 0x80;
 }
 
-bool isSwanAttribute(const std::string& source, std::size_t offset) {
+bool iseAttribute(const std::string& source, std::size_t offset) {
     if (offset >= source.size() || source[offset] != '#') return false;
     std::size_t end = offset + 1;
     while (end < source.size() &&
@@ -148,17 +148,17 @@ Result Pipeline::run(const std::string& source) {
             }
         }
 
-        // Swift-style SwanUI attributes beginning with # are syntax,
+        // Swift-style eUI attributes beginning with # are syntax,
         // not comments. Preserve their marker as punctuation so the CMM
         // binding planner can still see a same-line let/var declaration.
-        if (c == '#' && isSwanAttribute(source, offset)) {
+        if (c == '#' && iseAttribute(source, offset)) {
             emit(TokenKind::Punctuation, offset, offset + 1, line, column);
             ++offset;
             ++column;
             continue;
         }
 
-        // Swan supports both # and // line comments. Ignore delimiters and
+        // e supports both # and // line comments. Ignore delimiters and
         // quote characters inside comments; preserve the terminating newline.
         if (c == '#' || (c == '/' && offset + 1 < source.size() &&
                          source[offset + 1] == '/')) {
@@ -170,7 +170,7 @@ Result Pipeline::run(const std::string& source) {
             continue;
         }
 
-        // Block comments nest, matching the Swan lexer.
+        // Block comments nest, matching the e lexer.
         if (c == '/' && offset + 1 < source.size() && source[offset + 1] == '*') {
             const std::size_t commentStart = offset;
             const std::size_t commentLine = line;
@@ -360,7 +360,7 @@ Result Pipeline::run(const std::string& source) {
                     break;
                 }
             }
-            // Braced Swan blocks define lexical scope independently of
+            // Braced e blocks define lexical scope independently of
             // indentation. Prefer the innermost enclosing brace pair when
             // one exists; otherwise retain the indentation-based scope end.
             std::size_t enclosingBraceWidth = source.size() + 1;

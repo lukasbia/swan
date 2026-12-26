@@ -8,7 +8,7 @@
 namespace elang::linker {
 
 struct RuntimeRequest {
-    std::string libraryName{"swan_runtime"};
+    std::string libraryName{"e_runtime"};
     std::vector<std::string> searchPaths;
 };
 

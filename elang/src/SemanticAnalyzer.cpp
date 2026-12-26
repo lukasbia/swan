@@ -983,7 +983,7 @@ std::string SemanticAnalyzer::inferExpressionType(const ast::Expr& expression) {
         } else if (expression.value == "new" || expression.value == "alloc" ||
                    expression.value == "cast") {
             report("Operator '" + expression.value +
-                   "' does not yet have a defined semantic type in Swan", expression.location);
+                   "' does not yet have a defined semantic type in e", expression.location);
         } else {
             result = operand;
         }
