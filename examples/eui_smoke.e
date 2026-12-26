@@ -1,0 +1,48 @@
+import eui
+
+fn main() -> Int
+    let context Int = eui.create_context()
+    let rootView Int = eui.vstack(context)
+    eui.padding(context, rootView, 16.0, 16.0, 16.0, 16.0)
+    eui.spacing(context, rootView, 12.0)
+    eui.background(context, rootView, 4279244832)
+
+    let topbar Int = eui.hstack(context)
+    eui.frame(context, topbar, 1248.0, 56.0)
+    eui.spacing(context, topbar, 12.0)
+    let title Int = eui.text(context, "e OS")
+    let search Int = eui.textfield(context, "Search apps")
+    eui.frame(context, search, 260.0, 40.0)
+    eui.add(context, topbar, title)
+    eui.add(context, topbar, search)
+
+    let content Int = eui.hstack(context)
+    eui.spacing(context, content, 16.0)
+    let sidebar Int = eui.list(context)
+    eui.frame(context, sidebar, 220.0, 600.0)
+    let home Int = eui.text(context, "Home")
+    let files Int = eui.text(context, "Files")
+    let settings Int = eui.text(context, "Settings")
+    eui.add(context, sidebar, home)
+    eui.add(context, sidebar, files)
+    eui.add(context, sidebar, settings)
+
+    let workspace Int = eui.vstack(context)
+    eui.spacing(context, workspace, 10.0)
+    let heading Int = eui.text(context, "Desktop")
+    let wifi Int = eui.toggle(context, "Wi-Fi", true, 10)
+    let brightness Int = eui.slider(context, 0.75, 0.0, 1.0)
+    let launch Int = eui.button(context, "Open settings", 11)
+    eui.add(context, workspace, heading)
+    eui.add(context, workspace, wifi)
+    eui.add(context, workspace, brightness)
+    eui.add(context, workspace, launch)
+
+    eui.add(context, content, sidebar)
+    eui.add(context, content, workspace)
+    eui.add(context, rootView, topbar)
+    eui.add(context, rootView, content)
+    eui.set_root(context, rootView)
+    eui.render(context, 1280.0, 720.0, 4279244832)
+    eui.destroy_context(context)
+    return 0

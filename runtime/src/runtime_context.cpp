@@ -1,4 +1,4 @@
-#include "swan/runtime.h"
+#include "e/runtime.h"
 
 #include <algorithm>
 #include <atomic>
@@ -23,11 +23,11 @@ namespace {
 struct alignas(std::max_align_t) RuntimeAllocationHeader {
     uint64_t size;
     uint64_t magic;
-    SwanRuntimeContext* owner;
+    eRuntimeContext* owner;
 };
 constexpr uint64_t RuntimeAllocationMagic = UINT64_C(0x5357414E414C4C4F);
-struct CleanupEntry { SwanRuntimeCleanup callback; void* data; };
-struct CallbackEntry { SwanRuntimeCallback callback; void* data; };
+struct CleanupEntry { eRuntimeCleanup callback; void* data; };
+struct CallbackEntry { eRuntimeCallback callback; void* data; };
 
 uint64_t defaultClock(void*) {
     using Clock = std::chrono::steady_clock;
@@ -44,14 +44,14 @@ void copyText(char (&destination)[N], const char* source) {
 }
 
 namespace {
-thread_local SwanRuntimeContext* currentRuntimeContext = nullptr;
+thread_local eRuntimeContext* currentRuntimeContext = nullptr;
 thread_local uint64_t currentRuntimeGeneration = 0;
-thread_local SwanRuntimeContext* generatedMainOwnedContext = nullptr;
+thread_local eRuntimeContext* generatedMainOwnedContext = nullptr;
 thread_local uint64_t generatedMainOwnedGeneration = 0;
 
 struct ContextRegistry {
     std::mutex mutex;
-    std::unordered_map<SwanRuntimeContext*, uint64_t> live;
+    std::unordered_map<eRuntimeContext*, uint64_t> live;
     std::atomic<uint64_t> nextGeneration{1};
 };
 
@@ -62,7 +62,7 @@ ContextRegistry& contextRegistry() {
     return registry;
 }
 
-uint64_t generationFor(SwanRuntimeContext* context) {
+uint64_t generationFor(eRuntimeContext* context) {
     if (!context) return 0;
     auto& registry = contextRegistry();
     std::lock_guard<std::mutex> lock(registry.mutex);
@@ -70,7 +70,7 @@ uint64_t generationFor(SwanRuntimeContext* context) {
     return found == registry.live.end() ? 0 : found->second;
 }
 
-bool isLiveGeneration(SwanRuntimeContext* context, uint64_t generation) {
+bool isLiveGeneration(eRuntimeContext* context, uint64_t generation) {
     if (!context || !generation) return false;
     auto& registry = contextRegistry();
     std::lock_guard<std::mutex> lock(registry.mutex);
@@ -109,8 +109,8 @@ uint64_t runtimeCapabilitiesFromEnvironment() {
 }
 }
 
-struct SwanRuntimeContext {
-    SwanRuntimeConfig config{};
+struct eRuntimeContext {
+    eRuntimeConfig config{};
     uint64_t generation{0};
     std::thread::id owner;
     std::atomic<bool> cancelled{false};
@@ -139,14 +139,14 @@ struct SwanRuntimeContext {
     std::unordered_map<std::thread::id, uint64_t> activeTaskThreads;
     std::unordered_map<std::thread::id, uint64_t> activeSafepointThreads;
     bool paused{false};
-    SwanRuntimeDebugHook debugHook{nullptr};
+    eRuntimeDebugHook debugHook{nullptr};
     void* debugUserData{nullptr};
     std::vector<CleanupEntry> cleanups;
     std::unordered_set<void*> allocations;
     std::deque<CallbackEntry> callbacks;
-    std::unordered_map<std::thread::id, std::vector<SwanRuntimeFrame>> frames;
-    SwanRuntimeError error{};
-    SwanRuntimeLogHandler logHandler{nullptr};
+    std::unordered_map<std::thread::id, std::vector<eRuntimeFrame>> frames;
+    eRuntimeError error{};
+    eRuntimeLogHandler logHandler{nullptr};
     void* logUserData{nullptr};
 
     uint64_t now() const {
@@ -164,7 +164,7 @@ void updatePeak(std::atomic<uint64_t>& peak, uint64_t value) {
         current, value, std::memory_order_relaxed, std::memory_order_relaxed)) {}
 }
 
-void setError(SwanRuntimeContext* context, int32_t kind, const char* message,
+void setError(eRuntimeContext* context, int32_t kind, const char* message,
               uint32_t line, uint32_t column) {
     if (!context || kind == SWAN_RUNTIME_ERROR_NONE) return;
     std::lock_guard<std::mutex> lock(context->mutex);
@@ -189,19 +189,19 @@ void setError(SwanRuntimeContext* context, int32_t kind, const char* message,
 }
 
 struct RuntimeTaskGuard {
-    explicit RuntimeTaskGuard(SwanRuntimeContext* value) : context(value) {
-        active = context && swan_runtime_task_enter(context);
+    explicit RuntimeTaskGuard(eRuntimeContext* value) : context(value) {
+        active = context && e_runtime_task_enter(context);
     }
     ~RuntimeTaskGuard() {
-        if (active) swan_runtime_task_leave(context);
+        if (active) e_runtime_task_leave(context);
     }
-    SwanRuntimeContext* context;
+    eRuntimeContext* context;
     bool active{false};
 };
 }
 
-extern "C" SwanRuntimeContext* swan_runtime_create(const SwanRuntimeConfig* config) {
-    auto* context = new (std::nothrow) SwanRuntimeContext();
+extern "C" eRuntimeContext* e_runtime_create(const eRuntimeConfig* config) {
+    auto* context = new (std::nothrow) eRuntimeContext();
     if (!context) return nullptr;
     if (config) context->config = *config;
     if (context->config.max_pending_callbacks == 0)
@@ -227,7 +227,7 @@ extern "C" SwanRuntimeContext* swan_runtime_create(const SwanRuntimeConfig* conf
     return context;
 }
 
-extern "C" void swan_runtime_destroy(SwanRuntimeContext* context) {
+extern "C" void e_runtime_destroy(eRuntimeContext* context) {
     if (!context) return;
     {
         // Registry-before-context is the global lock order used by task
@@ -309,15 +309,15 @@ extern "C" void swan_runtime_destroy(SwanRuntimeContext* context) {
     delete context;
 }
 
-extern "C" SwanRuntimeContext* swan_runtime_set_current(SwanRuntimeContext* context) {
-    SwanRuntimeContext* previous = swan_runtime_current();
+extern "C" eRuntimeContext* e_runtime_set_current(eRuntimeContext* context) {
+    eRuntimeContext* previous = e_runtime_current();
     const uint64_t generation = generationFor(context);
     currentRuntimeContext = generation ? context : nullptr;
     currentRuntimeGeneration = generation;
     return previous;
 }
 
-extern "C" SwanRuntimeContext* swan_runtime_current(void) {
+extern "C" eRuntimeContext* e_runtime_current(void) {
     if (!currentRuntimeContext) return nullptr;
     if (!isLiveGeneration(currentRuntimeContext, currentRuntimeGeneration)) {
         currentRuntimeContext = nullptr;
@@ -327,44 +327,44 @@ extern "C" SwanRuntimeContext* swan_runtime_current(void) {
     return currentRuntimeContext;
 }
 
-extern "C" int32_t swan_runtime_generated_enter(SwanRuntimeContext* context,
+extern "C" int32_t e_runtime_generated_enter(eRuntimeContext* context,
     const char* functionName, const char* fileName, uint32_t line, uint32_t column) {
     if (!context) return 1;
-    if (!swan_runtime_task_enter(context)) return 0;
-    if (!swan_runtime_enter_frame(context, functionName, fileName, line, column)) {
-        swan_runtime_task_leave(context);
+    if (!e_runtime_task_enter(context)) return 0;
+    if (!e_runtime_enter_frame(context, functionName, fileName, line, column)) {
+        e_runtime_task_leave(context);
         return 0;
     }
     return 1;
 }
 
-extern "C" void swan_runtime_generated_leave(SwanRuntimeContext* context) {
+extern "C" void e_runtime_generated_leave(eRuntimeContext* context) {
     if (!context) return;
-    swan_runtime_leave_frame(context);
-    swan_runtime_task_leave(context);
+    e_runtime_leave_frame(context);
+    e_runtime_task_leave(context);
 }
 
-extern "C" int32_t swan_runtime_generated_update_frame_location(
-    SwanRuntimeContext* context, const char* fileName,
+extern "C" int32_t e_runtime_generated_update_frame_location(
+    eRuntimeContext* context, const char* fileName,
     uint32_t line, uint32_t column) {
     if (!context) return 1;
-    return swan_runtime_update_frame_location(context, fileName, line, column);
+    return e_runtime_update_frame_location(context, fileName, line, column);
 }
 
-extern "C" int32_t swan_runtime_generated_safepoint(SwanRuntimeContext* context) {
+extern "C" int32_t e_runtime_generated_safepoint(eRuntimeContext* context) {
     if (!context) return 1;
-    return swan_runtime_safepoint(context);
+    return e_runtime_safepoint(context);
 }
 
-extern "C" int32_t swan_runtime_generated_consume_steps(
-    SwanRuntimeContext* context, uint64_t steps) {
+extern "C" int32_t e_runtime_generated_consume_steps(
+    eRuntimeContext* context, uint64_t steps) {
     if (!context) return 1;
-    return swan_runtime_consume_steps(context, steps);
+    return e_runtime_consume_steps(context, steps);
 }
 
-extern "C" SwanRuntimeContext* swan_runtime_generated_main_enter_with_capabilities(
+extern "C" eRuntimeContext* e_runtime_generated_main_enter_with_capabilities(
     uint64_t capabilities) {
-    if (SwanRuntimeContext* current = swan_runtime_current()) return current;
+    if (eRuntimeContext* current = e_runtime_current()) return current;
     if (generatedMainOwnedContext &&
         isLiveGeneration(generatedMainOwnedContext, generatedMainOwnedGeneration)) {
         currentRuntimeContext = generatedMainOwnedContext;
@@ -373,11 +373,11 @@ extern "C" SwanRuntimeContext* swan_runtime_generated_main_enter_with_capabiliti
     }
     generatedMainOwnedContext = nullptr;
     generatedMainOwnedGeneration = 0;
-    SwanRuntimeConfig config{};
+    eRuntimeConfig config{};
     // Environment grants are supplied by the host launcher. An unset or
     // empty variable preserves the runtime's default-deny capability policy.
     config.capabilities = capabilities | runtimeCapabilitiesFromEnvironment();
-    generatedMainOwnedContext = swan_runtime_create(&config);
+    generatedMainOwnedContext = e_runtime_create(&config);
     if (generatedMainOwnedContext) {
         generatedMainOwnedGeneration = generationFor(generatedMainOwnedContext);
         currentRuntimeContext = generatedMainOwnedContext;
@@ -386,11 +386,11 @@ extern "C" SwanRuntimeContext* swan_runtime_generated_main_enter_with_capabiliti
     return generatedMainOwnedContext;
 }
 
-extern "C" SwanRuntimeContext* swan_runtime_generated_main_enter(void) {
-    return swan_runtime_generated_main_enter_with_capabilities(0);
+extern "C" eRuntimeContext* e_runtime_generated_main_enter(void) {
+    return e_runtime_generated_main_enter_with_capabilities(0);
 }
 
-extern "C" void swan_runtime_generated_main_leave(SwanRuntimeContext* context) {
+extern "C" void e_runtime_generated_main_leave(eRuntimeContext* context) {
     if (!context || generatedMainOwnedContext != context ||
         !isLiveGeneration(context, generatedMainOwnedGeneration)) return;
     if (currentRuntimeContext == context) {
@@ -399,11 +399,11 @@ extern "C" void swan_runtime_generated_main_leave(SwanRuntimeContext* context) {
     }
     generatedMainOwnedContext = nullptr;
     generatedMainOwnedGeneration = 0;
-    swan_runtime_destroy(context);
+    e_runtime_destroy(context);
 }
 
-extern "C" int32_t swan_runtime_add_cleanup(SwanRuntimeContext* context,
-                                               SwanRuntimeCleanup cleanup, void* userData) {
+extern "C" int32_t e_runtime_add_cleanup(eRuntimeContext* context,
+                                               eRuntimeCleanup cleanup, void* userData) {
     if (!context || !cleanup) return 0;
     auto& registry = contextRegistry();
     std::lock_guard<std::mutex> registryLock(registry.mutex);
@@ -425,7 +425,7 @@ extern "C" int32_t swan_runtime_add_cleanup(SwanRuntimeContext* context,
     }
 }
 
-extern "C" int32_t swan_runtime_task_enter(SwanRuntimeContext* context) {
+extern "C" int32_t e_runtime_task_enter(eRuntimeContext* context) {
     if (!context) return 0;
     bool registered = false;
     {
@@ -462,7 +462,7 @@ extern "C" int32_t swan_runtime_task_enter(SwanRuntimeContext* context) {
     return 1;
 }
 
-extern "C" void swan_runtime_task_leave(SwanRuntimeContext* context) {
+extern "C" void e_runtime_task_leave(eRuntimeContext* context) {
     if (!context) return;
     std::lock_guard<std::mutex> lock(context->mutex);
     const auto found = context->activeTaskThreads.find(std::this_thread::get_id());
@@ -473,22 +473,22 @@ extern "C" void swan_runtime_task_leave(SwanRuntimeContext* context) {
         context->safepointsDrained.notify_all();
 }
 
-extern "C" void swan_runtime_cancel(SwanRuntimeContext* context) {
+extern "C" void e_runtime_cancel(eRuntimeContext* context) {
     if (!context) return;
     context->cancelled.store(true, std::memory_order_release);
     context->pauseChanged.notify_all();
 }
-extern "C" int32_t swan_runtime_is_cancelled(SwanRuntimeContext* context) {
+extern "C" int32_t e_runtime_is_cancelled(eRuntimeContext* context) {
     return context && context->cancelled.load(std::memory_order_acquire) ? 1 : 0;
 }
 
-extern "C" void swan_runtime_request_pause(SwanRuntimeContext* context) {
+extern "C" void e_runtime_request_pause(eRuntimeContext* context) {
     if (!context) return;
     std::lock_guard<std::mutex> lock(context->mutex);
     context->paused = true;
 }
 
-extern "C" void swan_runtime_resume(SwanRuntimeContext* context) {
+extern "C" void e_runtime_resume(eRuntimeContext* context) {
     if (!context) return;
     {
         std::lock_guard<std::mutex> lock(context->mutex);
@@ -497,15 +497,15 @@ extern "C" void swan_runtime_resume(SwanRuntimeContext* context) {
     context->pauseChanged.notify_all();
 }
 
-extern "C" void swan_runtime_set_debugger_hook(SwanRuntimeContext* context,
-    SwanRuntimeDebugHook hook, void* userData) {
+extern "C" void e_runtime_set_debugger_hook(eRuntimeContext* context,
+    eRuntimeDebugHook hook, void* userData) {
     if (!context) return;
     std::lock_guard<std::mutex> lock(context->mutex);
     context->debugHook = hook;
     context->debugUserData = userData;
 }
 
-extern "C" int32_t swan_runtime_safepoint(SwanRuntimeContext* context) {
+extern "C" int32_t e_runtime_safepoint(eRuntimeContext* context) {
     if (!context) return 0;
     const auto currentThread = std::this_thread::get_id();
     {
@@ -536,7 +536,7 @@ extern "C" int32_t swan_runtime_safepoint(SwanRuntimeContext* context) {
         }
     }
     struct SafepointGuard {
-        SwanRuntimeContext* context;
+        eRuntimeContext* context;
         std::thread::id thread;
         ~SafepointGuard() {
             std::lock_guard<std::mutex> lock(context->mutex);
@@ -549,10 +549,10 @@ extern "C" int32_t swan_runtime_safepoint(SwanRuntimeContext* context) {
                 context->safepointsDrained.notify_all();
         }
     } guard{context, currentThread};
-    if (!swan_runtime_check(context)) return 0;
-    SwanRuntimeDebugHook hook = nullptr;
+    if (!e_runtime_check(context)) return 0;
+    eRuntimeDebugHook hook = nullptr;
     void* userData = nullptr;
-    SwanRuntimeFrame frame{};
+    eRuntimeFrame frame{};
     bool hasFrame = false;
     {
         std::lock_guard<std::mutex> lock(context->mutex);
@@ -575,21 +575,21 @@ extern "C" int32_t swan_runtime_safepoint(SwanRuntimeContext* context) {
     while (context->paused && !context->cancelled.load(std::memory_order_acquire)) {
         context->pauseChanged.wait_for(lock, std::chrono::milliseconds(1));
         lock.unlock();
-        if (!swan_runtime_check(context)) return 0;
+        if (!e_runtime_check(context)) return 0;
         lock.lock();
     }
     lock.unlock();
-    return swan_runtime_check(context);
+    return e_runtime_check(context);
 }
 
-extern "C" void swan_runtime_record_frame(SwanRuntimeContext* context, uint64_t duration) {
+extern "C" void e_runtime_record_frame(eRuntimeContext* context, uint64_t duration) {
     if (!context) return;
     context->frameCount.fetch_add(1, std::memory_order_relaxed);
     context->lastFrameNs.store(duration, std::memory_order_relaxed);
     updatePeak(context->peakFrameNs, duration);
 }
 
-extern "C" int32_t swan_runtime_check(SwanRuntimeContext* context) {
+extern "C" int32_t e_runtime_check(eRuntimeContext* context) {
     if (!context) return 0;
     // A structured failure is sticky until explicitly cleared. Generated C
     // and LLVM code both poll this fast atomic at safepoints and step guards.
@@ -608,8 +608,8 @@ extern "C" int32_t swan_runtime_check(SwanRuntimeContext* context) {
     return 1;
 }
 
-extern "C" int32_t swan_runtime_consume_steps(SwanRuntimeContext* context, uint64_t amount) {
-    if (!context || !swan_runtime_check(context)) return 0;
+extern "C" int32_t e_runtime_consume_steps(eRuntimeContext* context, uint64_t amount) {
+    if (!context || !e_runtime_check(context)) return 0;
     if (!context->config.max_steps) {
         uint64_t current = context->steps.load(std::memory_order_relaxed);
         for (;;) {
@@ -630,9 +630,9 @@ extern "C" int32_t swan_runtime_consume_steps(SwanRuntimeContext* context, uint6
     }
 }
 
-extern "C" int32_t swan_runtime_enter_frame(SwanRuntimeContext* context,
+extern "C" int32_t e_runtime_enter_frame(eRuntimeContext* context,
     const char* functionName, const char* fileName, uint32_t line, uint32_t column) {
-    if (!context || !swan_runtime_check(context)) return 0;
+    if (!context || !e_runtime_check(context)) return 0;
     try {
         bool exceeded = false;
         {
@@ -641,7 +641,7 @@ extern "C" int32_t swan_runtime_enter_frame(SwanRuntimeContext* context,
             exceeded = context->config.max_stack_depth &&
                        stack.size() >= context->config.max_stack_depth;
             if (!exceeded) {
-                SwanRuntimeFrame frame{};
+                eRuntimeFrame frame{};
                 copyText(frame.function_name, functionName);
                 copyText(frame.file_name, fileName);
                 frame.line = line;
@@ -661,16 +661,16 @@ extern "C" int32_t swan_runtime_enter_frame(SwanRuntimeContext* context,
     }
 }
 
-extern "C" int32_t swan_runtime_update_frame_location(
-    SwanRuntimeContext* context, const char* fileName,
+extern "C" int32_t e_runtime_update_frame_location(
+    eRuntimeContext* context, const char* fileName,
     uint32_t line, uint32_t column) {
-    if (!context || !swan_runtime_check(context)) return 0;
+    if (!context || !e_runtime_check(context)) return 0;
     bool updated = false;
     {
         std::lock_guard<std::mutex> lock(context->mutex);
         auto found = context->frames.find(std::this_thread::get_id());
         if (found != context->frames.end() && !found->second.empty()) {
-            SwanRuntimeFrame& frame = found->second.back();
+            eRuntimeFrame& frame = found->second.back();
             if (fileName && fileName[0] != '\0')
                 copyText(frame.file_name, fileName);
             // Compiler-generated synthetic instructions may have no source
@@ -691,7 +691,7 @@ extern "C" int32_t swan_runtime_update_frame_location(
     return 1;
 }
 
-extern "C" void swan_runtime_leave_frame(SwanRuntimeContext* context) {
+extern "C" void e_runtime_leave_frame(eRuntimeContext* context) {
     if (!context) return;
     std::lock_guard<std::mutex> lock(context->mutex);
     auto found = context->frames.find(std::this_thread::get_id());
@@ -700,39 +700,39 @@ extern "C" void swan_runtime_leave_frame(SwanRuntimeContext* context) {
     if (found->second.empty()) context->frames.erase(found);
 }
 
-extern "C" void swan_runtime_set_error(SwanRuntimeContext* context, int32_t kind,
+extern "C" void e_runtime_set_error(eRuntimeContext* context, int32_t kind,
     const char* message, uint32_t line, uint32_t column) {
     setError(context, kind, message, line, column);
 }
-extern "C" int32_t swan_runtime_get_error(SwanRuntimeContext* context, SwanRuntimeError* output) {
+extern "C" int32_t e_runtime_get_error(eRuntimeContext* context, eRuntimeError* output) {
     if (!context || !output) return 0;
     std::lock_guard<std::mutex> lock(context->mutex);
     *output = context->error;
     return output->kind != SWAN_RUNTIME_ERROR_NONE;
 }
-extern "C" void swan_runtime_clear_error(SwanRuntimeContext* context) {
+extern "C" void e_runtime_clear_error(eRuntimeContext* context) {
     if (!context) return;
     std::lock_guard<std::mutex> lock(context->mutex);
     context->error = {};
     context->failed.store(false, std::memory_order_release);
 }
 
-extern "C" void* swan_runtime_alloc(SwanRuntimeContext* context, uint64_t bytes) {
-    if (!context || !swan_runtime_task_enter(context)) return nullptr;
+extern "C" void* e_runtime_alloc(eRuntimeContext* context, uint64_t bytes) {
+    if (!context || !e_runtime_task_enter(context)) return nullptr;
     if (bytes > static_cast<uint64_t>(
             std::numeric_limits<size_t>::max() - sizeof(RuntimeAllocationHeader))) {
         setError(context, SWAN_RUNTIME_ERROR_MEMORY_LIMIT,
                  "Runtime allocation size overflow", 0, 0);
-        swan_runtime_task_leave(context);
+        e_runtime_task_leave(context);
         return nullptr;
     }
     void* result = nullptr;
     const size_t total = sizeof(RuntimeAllocationHeader) + static_cast<size_t>(bytes);
     const uint64_t allocationCharge = static_cast<uint64_t>(total);
-    if (swan_runtime_reserve_memory(context, allocationCharge)) {
+    if (e_runtime_reserve_memory(context, allocationCharge)) {
         auto* header = static_cast<RuntimeAllocationHeader*>(std::malloc(total));
         if (!header) {
-            swan_runtime_release_memory(context, allocationCharge);
+            e_runtime_release_memory(context, allocationCharge);
             setError(context, SWAN_RUNTIME_ERROR_HOST, "Runtime allocation failed", 0, 0);
         } else {
             header->size = allocationCharge;
@@ -749,19 +749,19 @@ extern "C" void* swan_runtime_alloc(SwanRuntimeContext* context, uint64_t bytes)
             if (!registered) {
                 header->magic = 0;
                 std::free(header);
-                swan_runtime_release_memory(context, allocationCharge);
+                e_runtime_release_memory(context, allocationCharge);
                 setError(context, SWAN_RUNTIME_ERROR_HOST,
                          "Unable to register runtime allocation", 0, 0);
                 result = nullptr;
             }
         }
     }
-    swan_runtime_task_leave(context);
+    e_runtime_task_leave(context);
     return result;
 }
 
-extern "C" void swan_runtime_free(SwanRuntimeContext* context, void* allocation) {
-    if (!context || !allocation || !swan_runtime_task_enter(context)) return;
+extern "C" void e_runtime_free(eRuntimeContext* context, void* allocation) {
+    if (!context || !allocation || !e_runtime_task_enter(context)) return;
     bool owned = false;
     bool valid = false;
     uint64_t bytes = 0;
@@ -786,17 +786,17 @@ extern "C" void swan_runtime_free(SwanRuntimeContext* context, void* allocation)
         setError(context, SWAN_RUNTIME_ERROR_HOST,
                  owned ? "Corrupt runtime allocation header"
                        : "Invalid or already freed runtime allocation", 0, 0);
-        swan_runtime_task_leave(context);
+        e_runtime_task_leave(context);
         return;
     }
     header->magic = 0;
-    swan_runtime_release_memory(context, bytes);
+    e_runtime_release_memory(context, bytes);
     std::free(header);
-    swan_runtime_task_leave(context);
+    e_runtime_task_leave(context);
 }
 
-extern "C" int32_t swan_runtime_reserve_memory(SwanRuntimeContext* context, uint64_t bytes) {
-    if (!context || !swan_runtime_check(context)) return 0;
+extern "C" int32_t e_runtime_reserve_memory(eRuntimeContext* context, uint64_t bytes) {
+    if (!context || !e_runtime_check(context)) return 0;
     uint64_t current = context->reserved.load(std::memory_order_relaxed);
     for (;;) {
         if (bytes > std::numeric_limits<uint64_t>::max() - current ||
@@ -812,7 +812,7 @@ extern "C" int32_t swan_runtime_reserve_memory(SwanRuntimeContext* context, uint
         }
     }
 }
-extern "C" void swan_runtime_release_memory(SwanRuntimeContext* context, uint64_t bytes) {
+extern "C" void e_runtime_release_memory(eRuntimeContext* context, uint64_t bytes) {
     if (!context) return;
     uint64_t current = context->reserved.load(std::memory_order_relaxed);
     for (;;) {
@@ -822,7 +822,7 @@ extern "C" void swan_runtime_release_memory(SwanRuntimeContext* context, uint64_
     }
 }
 
-extern "C" int32_t swan_runtime_has_capability(SwanRuntimeContext* context, uint64_t capability) {
+extern "C" int32_t e_runtime_has_capability(eRuntimeContext* context, uint64_t capability) {
     constexpr uint64_t knownCapabilities =
         SWAN_CAPABILITY_FILESYSTEM | SWAN_CAPABILITY_NETWORK |
         SWAN_CAPABILITY_ENVIRONMENT | SWAN_CAPABILITY_PROCESS |
@@ -830,14 +830,14 @@ extern "C" int32_t swan_runtime_has_capability(SwanRuntimeContext* context, uint
     return context && capability && (capability & ~knownCapabilities) == 0 &&
            (context->config.capabilities & capability) == capability;
 }
-extern "C" int32_t swan_runtime_require_capability(SwanRuntimeContext* context, uint64_t capability) {
-    if (swan_runtime_has_capability(context, capability)) return 1;
+extern "C" int32_t e_runtime_require_capability(eRuntimeContext* context, uint64_t capability) {
+    if (e_runtime_has_capability(context, capability)) return 1;
     setError(context, SWAN_RUNTIME_ERROR_CAPABILITY, "Required host capability was not granted", 0, 0);
     return 0;
 }
 
-extern "C" int32_t swan_runtime_enqueue(SwanRuntimeContext* context,
-    SwanRuntimeCallback callback, void* userData) {
+extern "C" int32_t e_runtime_enqueue(eRuntimeContext* context,
+    eRuntimeCallback callback, void* userData) {
     if (!context || !callback) return 0;
     RuntimeTaskGuard task(context);
     if (!task.active) return 0;
@@ -861,7 +861,7 @@ extern "C" int32_t swan_runtime_enqueue(SwanRuntimeContext* context,
     }
 }
 
-extern "C" uint64_t swan_runtime_drain(SwanRuntimeContext* context, uint64_t maximum) {
+extern "C" uint64_t e_runtime_drain(eRuntimeContext* context, uint64_t maximum) {
     if (!context) return 0;
     RuntimeTaskGuard task(context);
     if (!task.active || context->owner != std::this_thread::get_id()) return 0;
@@ -872,7 +872,7 @@ extern "C" uint64_t swan_runtime_drain(SwanRuntimeContext* context, uint64_t max
         maximum = static_cast<uint64_t>(context->callbacks.size());
     }
     uint64_t count = 0;
-    while (count < maximum && swan_runtime_check(context)) {
+    while (count < maximum && e_runtime_check(context)) {
         CallbackEntry entry{};
         {
             std::lock_guard<std::mutex> lock(context->mutex);
@@ -891,21 +891,21 @@ extern "C" uint64_t swan_runtime_drain(SwanRuntimeContext* context, uint64_t max
     return count;
 }
 
-extern "C" void swan_runtime_set_log_handler(SwanRuntimeContext* context,
-    SwanRuntimeLogHandler handler, void* userData) {
+extern "C" void e_runtime_set_log_handler(eRuntimeContext* context,
+    eRuntimeLogHandler handler, void* userData) {
     if (!context) return;
     std::lock_guard<std::mutex> lock(context->mutex);
     context->logHandler = handler;
     context->logUserData = userData;
 }
-extern "C" void swan_runtime_set_trace_context(SwanRuntimeContext* context,
+extern "C" void e_runtime_set_trace_context(eRuntimeContext* context,
     uint64_t traceId, uint64_t spanId) {
     if (!context) return;
     context->traceId.store(traceId, std::memory_order_relaxed);
     context->spanId.store(spanId, std::memory_order_relaxed);
 }
 
-extern "C" void swan_runtime_log_at(SwanRuntimeContext* context, int32_t level, const char* message,
+extern "C" void e_runtime_log_at(eRuntimeContext* context, int32_t level, const char* message,
     const char* fileName, uint32_t line, uint32_t column) {
     if (!context || !message) return;
     RuntimeTaskGuard task(context);
@@ -919,7 +919,7 @@ extern "C" void swan_runtime_log_at(SwanRuntimeContext* context, int32_t level, 
         if (context->logsEmitted.compare_exchange_weak(emitted, emitted + 1,
             std::memory_order_relaxed, std::memory_order_relaxed)) break;
     }
-    SwanRuntimeLogHandler handler;
+    eRuntimeLogHandler handler;
     void* userData;
     {
         std::lock_guard<std::mutex> lock(context->mutex);
@@ -933,7 +933,7 @@ extern "C" void swan_runtime_log_at(SwanRuntimeContext* context, int32_t level, 
                        fileName ? fileName : "", line, column); }
         catch (...) { setError(context, SWAN_RUNTIME_ERROR_HOST, "Log handler threw an exception", 0, 0); }
     } else {
-        std::fprintf(stderr, "[swan:%llu:%llu:%llu:%d] %s:%u:%u: %s\n",
+        std::fprintf(stderr, "[e:%llu:%llu:%llu:%d] %s:%u:%u: %s\n",
             static_cast<unsigned long long>(context->config.run_id),
             static_cast<unsigned long long>(traceId),
             static_cast<unsigned long long>(spanId), level,
@@ -941,14 +941,14 @@ extern "C" void swan_runtime_log_at(SwanRuntimeContext* context, int32_t level, 
     }
 }
 
-extern "C" void swan_runtime_log(SwanRuntimeContext* context, int32_t level, const char* message) {
-    swan_runtime_log_at(context, level, message, nullptr, 0, 0);
+extern "C" void e_runtime_log(eRuntimeContext* context, int32_t level, const char* message) {
+    e_runtime_log_at(context, level, message, nullptr, 0, 0);
 }
 
-extern "C" uint64_t swan_runtime_now_ns(SwanRuntimeContext* context) {
+extern "C" uint64_t e_runtime_now_ns(eRuntimeContext* context) {
     return context ? context->now() : defaultClock(nullptr);
 }
-extern "C" uint64_t swan_runtime_random_u64(SwanRuntimeContext* context) {
+extern "C" uint64_t e_runtime_random_u64(eRuntimeContext* context) {
     if (!context) return 0;
     uint64_t old = context->randomState.load(std::memory_order_relaxed);
     for (;;) {
@@ -962,7 +962,7 @@ extern "C" uint64_t swan_runtime_random_u64(SwanRuntimeContext* context) {
     }
 }
 
-extern "C" void swan_runtime_get_metrics(SwanRuntimeContext* context, SwanRuntimeMetrics* output) {
+extern "C" void e_runtime_get_metrics(eRuntimeContext* context, eRuntimeMetrics* output) {
     if (!context || !output) return;
     output->run_id = context->config.run_id;
     output->steps_consumed = context->steps.load(std::memory_order_relaxed);

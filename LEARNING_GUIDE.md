@@ -1,17 +1,17 @@
-# Swan Language Learning Guide
+# e Language Learning Guide
 
 > **Repository guide for the language and compiler as implemented in this repository.**
 > This document distinguishes syntax accepted by the lexer/parser from features that
 > are semantically checked, lowered, or executable. A parsed construct is not
 > automatically a fully implemented runtime feature.
 
-## 1. What Swan is
+## 1. What e is
 
-Swan is a statically typed, indentation-based programming language. Source files use
-the `.swan` extension. Indentation delimits blocks; Swan does not use braces, colon
+e is a statically typed, indentation-based programming language. Source files use
+the `.e` extension. Indentation delimits blocks; e does not use braces, colon
 block markers, or `end` terminators.
 
-The compiler is implemented in C++17. Its frontend and middle-end are Swan-specific.
+The compiler is implemented in C++17. Its frontend and middle-end are e-specific.
 The native backend uses LLVM APIs for LLVM IR construction, optimization, and target
 code generation, with a linker/runtime integration for native output.
 
@@ -24,30 +24,30 @@ code generation, with a linker/runtime integration for native output.
 - **Generic functions and declarations:** generic parameters can carry trait constraints.
 - **Compiler-managed memory:** CMM plans storage and lifetime operations; user code is
   not intended to manually allocate or free memory.
-- **LLVM native compilation:** Swan source is not intended to be translated to C and
+- **LLVM native compilation:** e source is not intended to be translated to C and
   compiled by a C compiler.
 
 ## 2. First program
 
-Create `hello.swan`:
+Create `hello.e`:
 
-```swan
+```e
 fn main()
-    let message str = "Hello, Swan!"
+    let message str = "Hello, e!"
     print(message)
 ```
 
 Compile/check it with the compiler:
 
 ```sh
-swanc hello.swan
+elang hello.e
 ```
 
-With no output option, `swanc` validates the compilation pipeline. To request a
+With no output option, `elang` validates the compilation pipeline. To request a
 native executable:
 
 ```sh
-swanc hello.swan -o hello
+elang hello.e -o hello
 ./hello
 ```
 
@@ -69,7 +69,7 @@ installed correctly.
 
 Correct:
 
-```swan
+```e
 fn greet(name str)
     if name != ""
         print("Hello, " + name)
@@ -77,7 +77,7 @@ fn greet(name str)
         print("Hello")
 ```
 
-Incorrect Swan-style block syntax:
+Incorrect e-style block syntax:
 
 ```text
 fn greet(name: str) {
@@ -85,14 +85,14 @@ fn greet(name: str) {
 }
 ```
 
-Swan does not use C/Java-style braces or colon-separated type annotations.
+e does not use C/Java-style braces or colon-separated type annotations.
 
 ### Comments
 
 The lexer supports line comments beginning with `#` or `//`, and nested block
 comments using `/* ... */`.
 
-```swan
+```e
 # A line comment
 // Also a line comment
 
@@ -189,8 +189,8 @@ rejects prohibited manual allocation/deallocation and lifetime-hook operations.
 
 ### Bindings
 
-```swan
-let language str = "Swan"  # immutable
+```e
+let language str = "e"  # immutable
 var count int = 0          # mutable
 const max_items int = 100  # compile-time constant
 ```
@@ -203,7 +203,7 @@ Rules:
 - `const` is immutable and must satisfy compile-time constant restrictions.
 - An omitted type annotation is inferred from the initializer when supported.
 
-```swan
+```e
 let inferred = 42
 var total int = inferred
 total += 8
@@ -238,7 +238,7 @@ literal initialization and conversion rules still require additional work.
 
 Fixed-width signatures can be declared directly:
 
-```swan
+```e
 fn signedByte(value i8) -> i8
     return value
 
@@ -263,14 +263,14 @@ The parser supports array and tuple literals, array type suffixes, nested generi
 type syntax, and function/lambda syntax. The IR recognizes forms such as
 `Array<T>`, `Task<T>`, and `Function<...>`.
 
-```swan
+```e
 let values Array<Int> = [2, 4, 6]
 let pair = (10, "ten")
 ```
 
 Type syntax is whitespace-separated in declarations:
 
-```swan
+```e
 let score int = 99
 fn square(value int) -> int
     return value * value
@@ -280,7 +280,7 @@ There is no colon between a variable name and its type.
 
 ## 6. Functions and calls
 
-```swan
+```e
 fn add(left int, right int) -> int
     return left + right
 
@@ -305,7 +305,7 @@ Rules and supported syntax:
 
 Example with a default argument:
 
-```swan
+```e
 fn greet(name str, punctuation str = "!")
     print("Hello, " + name + punctuation)
 ```
@@ -314,7 +314,7 @@ fn greet(name str, punctuation str = "!")
 
 ### Conditional branches
 
-```swan
+```e
 if score >= 90
     print("excellent")
 else if score >= 60
@@ -327,7 +327,7 @@ Conditions for `if`, `while`, and `guard` are checked as Boolean expressions.
 
 ### Guard
 
-```swan
+```e
 fn require_name(name str) -> bool
     guard name != ""
         else
@@ -340,7 +340,7 @@ path (currently modeled through return in the guard analysis).
 
 ### Loops
 
-```swan
+```e
 fn sum_to(limit int) -> int
     var total int = 0
     for index in 0 upto limit
@@ -362,7 +362,7 @@ for other iterable types depends on the implementation of the relevant lowering 
 
 ### Structures
 
-```swan
+```e
 struct Point
     x int
     y int
@@ -376,7 +376,7 @@ and field access for supported cases.
 
 ### Enums
 
-```swan
+```e
 enum Direction
     North
     South
@@ -390,7 +390,7 @@ particular representation.
 
 ### Type aliases
 
-```swan
+```e
 type UserId = int
 ```
 
@@ -399,7 +399,7 @@ diagnosed.
 
 ### Match
 
-```swan
+```e
 fn describe(enabled bool)
     match enabled
         case true
@@ -417,7 +417,7 @@ pattern compatibility for implemented cases. `switch` is parsed as a match alias
 Generic function, struct, and enum declarations are represented in the AST.
 Generic parameters may carry one or more constraints joined with `&`.
 
-```swan
+```e
 fn identity<T>(value T) -> T
     return value
 
@@ -441,14 +441,14 @@ than generic function specialization.
 
 Imports use dotted module names or path-like module names:
 
-```swan
+```e
 import std
 import math
 ```
 
 The compiler searches the source file's directory, configured module search paths,
 and configured standard-library locations. For a module name such as `math`, it
-looks for `math.swan`, `math/mod.swan`, or `math/main.swan` under those roots.
+looks for `math.e`, `math/mod.e`, or `math/main.e` under those roots.
 Dotted names map to directory separators.
 
 The compiler resolves the dependency graph and combines imported declarations under
@@ -462,11 +462,11 @@ represented in the AST.
 
 ## 11. Macros
 
-Swan has a token-based function-like macro expander. Definitions are collected at
+e has a token-based function-like macro expander. Definitions are collected at
 module scope and removed before parsing. Parameters use a dollar prefix and
 invocations use `name!(...)`.
 
-```swan
+```e
 macro twice($value)
     $value + $value
 
@@ -509,7 +509,7 @@ Exponentiation binds more tightly than a leading unary sign:
 
 Common examples:
 
-```swan
+```e
 let arithmetic = 2 + 3 * 4
 let power = 2 ** 8
 let is_valid = arithmetic >= 10 && power == 256
@@ -557,7 +557,7 @@ an unsafe storage lifetime.
 ### High-level flow
 
 ```text
-.swan source
+.e source
   -> Lexer
   -> Macro expansion
   -> Parser / AST
@@ -566,16 +566,16 @@ an unsafe storage lifetime.
   -> Semantic analysis / symbol and type model
   -> Trait resolution
   -> THIR lowering + verification
-  -> Swan IR generation
+  -> e IR generation
   -> Generic function monomorphization
   -> SIL generation + verification + optimization
-  -> Swan IR verification + optimization
+  -> e IR verification + optimization
   -> MIR construction + verification + optimization
   -> CMM analysis / storage planning / verification / lowering
   -> LLVM IR lowering + verification
   -> LLVM optimization + target code generation
   -> object emission
-  -> linker + Swan runtime
+  -> linker + e runtime
   -> final executable
 ```
 
@@ -591,9 +591,9 @@ an unsafe storage lifetime.
 | Semantic analysis | Creates scopes and symbols, resolves names, checks types, calls, declarations, and control-flow rules. |
 | Trait resolution | Checks generic substitutions against supported trait conformances and implementation contracts. |
 | THIR | Attaches semantic types, resolved symbol identities, and function parameter symbol IDs to HIR nodes. |
-| Swan IR | Represents functions, values, instructions, and control-flow blocks for compiler transformations. |
+| e IR | Represents functions, values, instructions, and control-flow blocks for compiler transformations. |
 | Monomorphization | Clones generic functions for concrete type substitutions and rewrites generic calls. |
-| SIL | A higher-level SSA-like IR with explicit control flow; current executable instructions/CFG are lowered from Swan IR, while the THIR-aware entry point validates typed function declarations and signatures before lowering. It has verification and optimization passes. |
+| SIL | A higher-level SSA-like IR with explicit control flow; current executable instructions/CFG are lowered from e IR, while the THIR-aware entry point validates typed function declarations and signatures before lowering. It has verification and optimization passes. |
 | MIR | A lower-level representation with locals, basic blocks, statements, and terminators, suitable for storage analysis. |
 | CMM | Computes storage/lifetime facts, builds and verifies plans, then lowers internal retain/release/destroy operations. |
 | LLVM backend | Converts compiler IR/semantic information into verified LLVM IR, optimizes it, and emits target objects. |
@@ -603,7 +603,7 @@ an unsafe storage lifetime.
 
 The production `Compiler::compile` path currently invokes the frontend and middle-end
 through CMM: lexing, macro expansion, parsing, module resolution, HIR, semantic
-analysis, trait resolution, THIR, Swan IR, monomorphization, SIL, Swan IR
+analysis, trait resolution, THIR, e IR, monomorphization, SIL, e IR
 optimization, MIR, MIR optimization, and CMM planning/lowering.
 
 The current SIL generator is not yet a standalone THIR-to-SIL lowering:
@@ -614,7 +614,7 @@ resolved parameter types before the existing IR-to-SIL CFG lowering. A future
 THIR-native generator requires THIR to own executable control-flow and
 instruction bodies; this is not claimed as complete.
 
-The LLVM/object/linker path is implemented behind the `swanc` native-output
+The LLVM/object/linker path is implemented behind the `elang` native-output
 driver. Treat a backend capability as supported only when its target-specific
 integration tests and the corresponding CI jobs pass. The pipeline is evolving:
 the target stage allocation is 250 optimization passes, but that allocation is
@@ -667,9 +667,9 @@ Potentially trapping and side-effecting operations are not discarded by these
 transformations. Cross-block propagation is covered by equal-value and
 conflicting-predecessor diamond tests.
 
-### Current Swan IR optimization passes
+### Current e IR optimization passes
 
-The Swan IR optimizer executes seven passes per non-external function at Basic
+The e IR optimizer executes seven passes per non-external function at Basic
 level and adds an eighth CFG pass at Aggressive level:
 
 1. Constant-expression folding.
@@ -698,7 +698,7 @@ implemented across every compiler stage.
 
 ## 15. Command-line reference
 
-The current `swanc` driver accepts:
+The current `elang` driver accepts:
 
 | Option | Meaning |
 |---|---|
@@ -717,28 +717,28 @@ Examples:
 
 ```sh
 # Validate the compilation pipeline
-swanc main.swan
+elang main.e
 
 # Emit LLVM IR
-swanc --emit-llvm main.swan -o main.ll
+elang --emit-llvm main.e -o main.ll
 
 # Emit an object file
-swanc -c main.swan -o main.o
+elang -c main.e -o main.o
 
 # Build an executable with a chosen optimization level
-swanc -O2 main.swan -o main
+elang -O2 main.e -o main
 
 # Add a module search path
-swanc -I ./src main.swan -o app
+elang -I ./src main.e -o app
 ```
 
 The CLI currently requires exactly one source file for native output modes. Multiple
 source arguments are accepted in check/validation mode. The `-O0` to `-O3` values
-are accepted by the driver; the Swan IR optimizer currently groups levels into
+are accepted by the driver; the e IR optimizer currently groups levels into
 none/basic/aggressive behavior, while LLVM optimization policy is controlled in the
 backend.
 
-## 16. Building Swan from source
+## 16. Building e from source
 
 Typical CMake build:
 
@@ -754,17 +754,17 @@ and supported versions vary by platform and CI image.
 
 Useful targets include:
 
-- `swanc`: Swan compiler driver.
-- `swan-lex`: lexer command-line tool.
-- `swanc_lexer_tests`, `swanc_parser_smoke`, `swanc_semantic_tests`,
-  `swanc_compiler_tests`, and other CTest targets: component/integration tests.
+- `elang`: e compiler driver.
+- `elang-lex`: lexer command-line tool.
+- `elang_lexer_tests`, `elang_parser_smoke`, `elang_semantic_tests`,
+  `elang_compiler_tests`, and other CTest targets: component/integration tests.
 
 ## 17. Diagnostics and debugging workflow
 
 Compiler diagnostics include a stage name and source location, for example:
 
 ```text
-main.swan:4:9: error: [semantic analysis]: ...
+main.e:4:9: error: [semantic analysis]: ...
 ```
 
 Debug in pipeline order:
@@ -816,7 +816,7 @@ the authority and update this guide with the discovered behavior.
 3. Add branches, loops, returns, and exhaustive Boolean/enum matches.
 4. Read the lexer and parser guides, then inspect the AST definitions.
 5. Study semantic symbols, resolved references, and expression type records.
-6. Trace one simple function through HIR, THIR, Swan IR, SIL, MIR, and CMM.
+6. Trace one simple function through HIR, THIR, e IR, SIL, MIR, and CMM.
 7. Read the LLVM backend design and follow an executable compilation test.
 8. Add generics/macros/modules only after understanding the diagnostics and current
    implementation limits.
@@ -830,25 +830,25 @@ the authority and update this guide with the discovered behavior.
 - [Compiler pipeline](COMPILER_PIPELINE.md)
 - [LLVM backend design](LLVM_BACKEND_DESIGN.md)
 - [IR design](IR.md)
-- [Lexer implementation](../src/Lexer.cpp)
-- [Parser implementation](../src/Parser.cpp)
-- [AST definitions](../include/swanc/parser/AST.hpp)
-- [Compiler orchestration](../src/Compiler.cpp)
-- [Swan IR](../src/IR.cpp)
-- [SIL](../src/SIL.cpp)
-- [MIR](../src/MIR.cpp)
-- [CMM analysis](../src/CMMAnalysis.cpp)
-- [CMM lowering](../src/CMMOperations.cpp)
-- [LLVM IR lowering](../src/LLVMIR.cpp)
-- [LLVM backend](../src/LLVMBackend.cpp)
-- [Linker](../src/Linker.cpp)
+- [Lexer implementation](../elang/src/Lexer.cpp)
+- [Parser implementation](../elang/src/Parser.cpp)
+- [AST definitions](../elang/include/elang/parser/AST.hpp)
+- [Compiler orchestration](../elang/src/Compiler.cpp)
+- [e IR](../elang/src/IR.cpp)
+- [SIL](../elang/src/SIL.cpp)
+- [MIR](../elang/src/MIR.cpp)
+- [CMM analysis](../elang/src/CMMAnalysis.cpp)
+- [CMM lowering](../elang/src/CMMOperations.cpp)
+- [LLVM IR lowering](../elang/src/LLVMIR.cpp)
+- [LLVM backend](../elang/src/LLVMBackend.cpp)
+- [Linker](../elang/src/Linker.cpp)
 - [Runtime](../runtime/Runtime.cpp)
 
 ---
 
 ## 21. Standard-library catalog
 
-This section documents the Swan modules currently checked into \`stdlib/\`. It is an inventory of actual library source, not a roadmap. A function being present in source does not by itself guarantee every target/backend supports it; compile and test against the target runtime you use.
+This section documents the e modules currently checked into \`stdlib/\`. It is an inventory of actual library source, not a roadmap. A function being present in source does not by itself guarantee every target/backend supports it; compile and test against the target runtime you use.
 
 ### 21.1 Available modules
 
@@ -856,7 +856,7 @@ This section documents the Swan modules currently checked into \`stdlib/\`. It i
 |---|---|---|---|
 | \`std\` | \`import std\` | Printing/logging/assertions, integer sorting and binary search | Available in source |
 | \`math\` | \`import math\` | Integer and floating-point helper functions | Available in source |
-| \`swanui\` | \`import swanui\` | Native view tree, layout, controls, input, state, accessibility and scalar animation | Available; hosted native runtime required |
+| \`eui\` | \`import eui\` | Native view tree, layout, controls, input, state, accessibility and scalar animation | Available; hosted native runtime required |
 
 The current \`stdlib/\` directory does not contain importable modules named \`io\`, \`fs\`, \`net\`, \`thread\`, \`process\`, \`graphics\`, \`window\`, \`json\`, or \`collections\`. Do not assume these imports exist. The compiler/runtime may expose built-ins separately, but they are not modules in this library directory.
 
@@ -864,7 +864,7 @@ The current \`stdlib/\` directory does not contain importable modules named \`io
 
 Import:
 
-~~~swan
+~~~e
 import std
 ~~~
 
@@ -896,7 +896,7 @@ Sorting and searching are namespaces inside \`std\`, not separate modules. All s
 
 Example:
 
-~~~swan
+~~~e
 import std
 
 fn main() -> Int
@@ -925,7 +925,7 @@ Algorithm selection:
 
 Import:
 
-~~~swan
+~~~e
 import math
 ~~~
 
@@ -948,7 +948,7 @@ import math
 
 Example:
 
-~~~swan
+~~~e
 import math
 
 fn calculate() -> Int
@@ -970,7 +970,7 @@ fn calculate() -> Int
 
 Floating-point example:
 
-~~~swan
+~~~e
 import math
 
 fn average_sample() -> Float
@@ -989,15 +989,15 @@ Numerical limits:
 - \`mean([])\` returns 0.0, so check length separately if an empty sample must be distinguished.
 - Trigonometry, logarithms, random numbers, matrices, vectors and complex arithmetic are not provided by this module.
 
-### 21.4 \`swanui\`
+### 21.4 \`eui\`
 
 Import:
 
-~~~swan
-import swanui
+~~~e
+import eui
 ~~~
 
-SwanUI is a native C++ runtime with a Swan wrapper. It builds a retained view tree, computes layout, and exposes drawing commands for a host renderer. It does not itself create an OS window or directly present pixels. The host must provide a display surface and renderer, forward pointer/keyboard/text/scroll events, resolve image IDs, and render the returned commands.
+eUI is a native C++ runtime with a e wrapper. It builds a retained view tree, computes layout, and exposes drawing commands for a host renderer. It does not itself create an OS window or directly present pixels. The host must provide a display surface and renderer, forward pointer/keyboard/text/scroll events, resolve image IDs, and render the returned commands.
 
 **Availability:** core view construction, layout, controls, pointer and keyboard dispatch, numeric/string state bindings, accessibility metadata, and scalar animation scheduling are implemented in the checked-in runtime. The library is hosted/user-space code; it is not a freestanding kernel UI library.
 
@@ -1077,7 +1077,7 @@ Colors use packed 32-bit ARGB, \`0xAARRGGBB\`; for example opaque white is \`0xF
 | \`slider_value(context, node)\` | Read slider value as Float. |
 | \`set_action(context, node, action_id)\` | Assign an application-defined action ID. |
 
-The host event loop is responsible for forwarding real OS events to these functions. A button action ID is metadata for the host/application to interpret; SwanUI does not call an application callback by itself.
+The host event loop is responsible for forwarding real OS events to these functions. A button action ID is metadata for the host/application to interpret; eUI does not call an application callback by itself.
 
 #### Numeric and text state
 
@@ -1099,17 +1099,17 @@ Bindings synchronize supported controls with the explicit runtime state handles.
 
 Example:
 
-~~~swan
-import swanui
+~~~e
+import eui
 
 fn build_counter(context Int) -> Int
-    let root_view Int = swanui.vstack(context)
-    let count_label Int = swanui.text(context, "0")
-    let count_state Int = swanui.state(context, 0.0)
+    let root_view Int = eui.vstack(context)
+    let count_label Int = eui.text(context, "0")
+    let count_state Int = eui.state(context, 0.0)
 
-    swanui.add(context, root_view, count_label)
-    swanui.bind(context, count_label, count_state)
-    swanui.set_root(context, root_view)
+    eui.add(context, root_view, count_label)
+    eui.bind(context, count_label, count_state)
+    eui.set_root(context, root_view)
     return count_state
 ~~~
 
@@ -1128,7 +1128,7 @@ A real application updates the state using \`state_set\` when its action/event h
 | \`accessibility_child_count(context, node)\` | Count visible/accessibility children. |
 | \`accessibility_child_at(context, node, index)\` | Get child handle by index. |
 
-SwanUI exposes accessibility metadata and tree traversal. A platform accessibility bridge still has to map this information to the operating system's accessibility APIs.
+eUI exposes accessibility metadata and tree traversal. A platform accessibility bridge still has to map this information to the operating system's accessibility APIs.
 
 #### Scalar animation scheduler
 
@@ -1146,13 +1146,13 @@ Easing constants: 0 = linear, 1 = ease-in, 2 = ease-out, 3 = ease-in-out. The ho
 
 Example:
 
-~~~swan
-import swanui
+~~~e
+import eui
 
 fn animate_opacity() -> Int
-    let animation Int = swanui.animate(0.0, 1.0, 250.0, 3)
-    swanui.advance_animations(16.0)
-    let current Float = swanui.animation_value(animation)
+    let animation Int = eui.animate(0.0, 1.0, 250.0, 3)
+    eui.advance_animations(16.0)
+    let current Float = eui.animation_value(animation)
     return animation
 ~~~
 
@@ -1160,44 +1160,44 @@ fn animate_opacity() -> Int
 
 After \`render(context, width, height, background_argb)\`, inspect the generated command buffer with:
 
-- \`swan_ui_command_count(context)\`
-- \`swan_ui_command_kind_at(context, index)\`
-- \`swan_ui_command_number_at(context, index, field)\`
-- \`swan_ui_command_color_at(context, index)\`
-- \`swan_ui_command_text_at(context, index)\`
-- \`swan_ui_command_image_at(context, index)\`
-- \`swan_ui_command_view_at(context, index)\`
+- \`e_ui_command_count(context)\`
+- \`e_ui_command_kind_at(context, index)\`
+- \`e_ui_command_number_at(context, index, field)\`
+- \`e_ui_command_color_at(context, index)\`
+- \`e_ui_command_text_at(context, index)\`
+- \`e_ui_command_image_at(context, index)\`
+- \`e_ui_command_view_at(context, index)\`
 
-The lower-level \`swan_ui_*\` functions are declared in \`stdlib/swanui.swan\` as extern ABI functions. The host renderer consumes these commands and performs actual rasterization/presentation. It must honor clipping rectangles emitted by layout.
+The lower-level \`e_ui_*\` functions are declared in \`stdlib/eui.e\` as extern ABI functions. The host renderer consumes these commands and performs actual rasterization/presentation. It must honor clipping rectangles emitted by layout.
 
 #### Complete small UI example
 
-~~~swan
-import swanui
+~~~e
+import eui
 
 fn build_ui() -> Int
-    let context Int = swanui.create_context()
-    let root_view Int = swanui.vstack(context)
-    let heading Int = swanui.text(context, "Swan application")
-    let content Int = swanui.text(context, "Ready")
-    let action Int = swanui.button(context, "Continue", 100)
+    let context Int = eui.create_context()
+    let root_view Int = eui.vstack(context)
+    let heading Int = eui.text(context, "e application")
+    let content Int = eui.text(context, "Ready")
+    let action Int = eui.button(context, "Continue", 100)
 
-    swanui.spacing(context, root_view, 12.0)
-    swanui.padding(context, root_view, 20.0, 20.0, 20.0, 20.0)
-    swanui.font(context, heading, 24.0)
-    swanui.add(context, root_view, heading)
-    swanui.add(context, root_view, content)
-    swanui.add(context, root_view, action)
-    swanui.set_root(context, root_view)
-    swanui.render(context, 800.0, 600.0, 0xFF20242A)
+    eui.spacing(context, root_view, 12.0)
+    eui.padding(context, root_view, 20.0, 20.0, 20.0, 20.0)
+    eui.font(context, heading, 24.0)
+    eui.add(context, root_view, heading)
+    eui.add(context, root_view, content)
+    eui.add(context, root_view, action)
+    eui.set_root(context, root_view)
+    eui.render(context, 800.0, 600.0, 0xFF20242A)
     return context
 ~~~
 
 This example constructs and lays out a view tree. A host application must retain the context, draw the command buffer, forward input events, interpret action IDs, and call render again when state changes.
 
-#### SwanUI unavailable/incomplete features
+#### eUI unavailable/incomplete features
 
-The following are not supplied as complete features by the current SwanUI library:
+The following are not supplied as complete features by the current eUI library:
 
 - Compiler-integrated \`#state\`, \`#binding\`, \`#observedobject\`, \`#environment\`, \`#query\`, and \`#bindable\` declarations.
 - Declarative \`@view\` and \`@tap\` event/view syntax.
@@ -1208,14 +1208,14 @@ The following are not supplied as complete features by the current SwanUI librar
 - A platform accessibility API bridge.
 - A virtualized list/data-source abstraction and automatic menu popup presentation.
 
-### 21.5 Writing correct library-using Swan code
+### 21.5 Writing correct library-using e code
 
-1. Import the exact module filename without the \`.swan\` extension.
+1. Import the exact module filename without the \`.e\` extension.
 2. Use the namespace and function names shown in that module; do not assume APIs from other languages.
 3. Match argument and return types exactly. In particular, the current sort/search APIs operate on \`Array<Int>\`.
 4. Prefer explicit return types on reusable functions.
-5. For SwanUI, create one context, keep all handles within it, set a root, render, and destroy the context when finished.
-6. Forward host input events to SwanUI; do not expect the library to poll hardware itself.
+5. For eUI, create one context, keep all handles within it, set a root, render, and destroy the context when finished.
+6. Forward host input events to eUI; do not expect the library to poll hardware itself.
 7. Treat render output as drawing commands, not as a displayed window.
 8. Check the current source and tests when documentation, examples, and compiler behavior differ.
 

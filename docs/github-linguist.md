@@ -1,8 +1,8 @@
 # GitHub Linguist support
 
-Swan source files use the `.swan` extension. The repository includes a TextMate
-grammar at `editors/swan.tmLanguage.json` with the canonical scope name
-`source.swan`, and `.gitattributes` declares the intended Linguist language
+e source files use the `.e` extension. The repository includes a TextMate
+grammar at `editors/e.tmLanguage.json` with the canonical scope name
+`source.e`, and `.gitattributes` declares the intended Linguist language
 override.
 
 ## Important limitation
@@ -10,14 +10,14 @@ override.
 Repository metadata cannot register a new language with GitHub. Linguist's
 language registry and grammar allowlist are maintained in
 [github-linguist/linguist](https://github.com/github-linguist/linguist). Until
-that project accepts Swan and a Linguist release is deployed to GitHub.com,
-GitHub may not recognize `.swan` as a language and the override above may not
-produce an Swan language entry or syntax highlighting.
+that project accepts e and a Linguist release is deployed to GitHub.com,
+GitHub may not recognize `.e` as a language and the override above may not
+produce an e language entry or syntax highlighting.
 
 Linguist's published contribution policy requires substantial independent,
 public GitHub usage for new extensions: at least 2,000 indexed files in the
 last year for an extension used multiple times per repository (excluding
-forks), plus reasonable distribution across unique repositories. The Swan
+forks), plus reasonable distribution across unique repositories. The e
 project must meet that threshold before a new-language contribution is
 eligible. The threshold cannot be satisfied by adding sample files to this
 repository or by generating copies.
@@ -27,18 +27,18 @@ repository or by generating copies.
 When the usage requirement is met, submit a contribution to
 [github-linguist/linguist](https://github.com/github-linguist/linguist) that:
 
-1. Adds an alphabetized Swan entry to `lib/linguist/languages.yml` with
-   `type: programming`, `ace_mode`, `extensions: [.swan]`,
-   `tm_scope: source.swan`, and a suitable color.
+1. Adds an alphabetized e entry to `lib/linguist/languages.yml` with
+   `type: programming`, `ace_mode`, `extensions: [.e]`,
+   `tm_scope: source.e`, and a suitable color.
 2. Adds the TextMate grammar through Linguist's `script/add-grammar` workflow
    from an appropriately licensed upstream grammar source.
-3. Adds representative, non-tutorial Swan sample files under
-   `samples/Swan/`, with sample provenance and license stated in the PR.
+3. Adds representative, non-tutorial e sample files under
+   `samples/e/`, with sample provenance and license stated in the PR.
 4. Generates the language ID with `script/update-ids`; do not assign it
    manually.
 5. Adds the required `test/test_blob.rb` coverage and runs Linguist's test
    suite and classifier validation.
-6. Includes GitHub code-search evidence for the `.swan` extension,
+6. Includes GitHub code-search evidence for the `.e` extension,
    excluding forks, and demonstrates distribution across independent
    repositories.
 

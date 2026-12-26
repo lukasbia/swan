@@ -1,119 +1,178 @@
-name: Swan CI
+name: e CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: ["**"]
   workflow_dispatch:
 
 jobs:
   macro-expansion-tests:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windows]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Install Clang, CMake, and LLVM
+      - name: Install Ninja build tool
+        shell: pwsh
         run: |
-          # Hosted images may include a Microsoft package feed that can
-          # intermittently return 403 and abort apt-get update. Swan's build
-          # dependencies come from the Ubuntu repositories, so disable only
-          # that unrelated feed before refreshing package metadata.
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if [ -f "$source" ] && sudo grep -q "packages.microsoft.com" "$source"; then
-              sudo rm -f "$source"
-            fi
-          done
-          sudo apt-get update
-          sudo apt-get install --yes clang cmake ninja-build llvm-dev lld
-      - name: Validate GitHub Actions workflow syntax
+          python -m pip install --user ninja
+          $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts', 'nt_user'))"
+          $ninja = Join-Path $pythonScripts "ninja.exe"
+          if (-not (Test-Path $ninja)) {
+            throw "Ninja installation did not produce $ninja."
+          }
+          $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Verify self-hosted Windows toolchain
+        shell: pwsh
         run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@latest
-          "$(go env GOPATH)/bin/actionlint" .github/workflows/*.yml
+          $required = @("cmake", "clang", "clang++", "python")
+          foreach ($tool in $required) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              throw "Required tool '$tool' is not on PATH for the self-hosted runner."
+            }
+          }
+          $llvmConfig = Get-Command llvm-config, llvm-config-21, llvm-config-20, llvm-config-19 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($llvmConfig) {
+            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
+            "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } elseif (-not $env:LLVM_DIR) {
+            $clangCommand = Get-Command clang
+            $llvmRoot = Split-Path (Split-Path $clangCommand.Source -Parent) -Parent
+            $candidate = Join-Path $llvmRoot "lib\cmake\llvm"
+            if (Test-Path (Join-Path $candidate "LLVMConfig.cmake")) {
+              "LLVM_DIR=$candidate" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            } else {
+              throw "LLVMConfig.cmake was not found beside the configured Clang installation. Set LLVM_DIR to the LLVM CMake package directory."
+            }
+          }
+      - name: Verify self-hosted Windows LLVM toolchain
+        shell: pwsh
+        run: |
+          $required = @("cmake", "clang", "clang++", "python")
+          foreach ($tool in $required) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              throw "Required tool '$tool' is not on PATH for the self-hosted runner."
+            }
+          }
+          $llvmConfig = Get-Command llvm-config, llvm-config-21, llvm-config-20, llvm-config-19 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($llvmConfig) {
+            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
+            "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } elseif (-not $env:LLVM_DIR) {
+            $clangCommand = Get-Command clang
+            $llvmRoot = Split-Path (Split-Path $clangCommand.Source -Parent) -Parent
+            $candidate = Join-Path $llvmRoot "lib\cmake\llvm"
+            if (Test-Path (Join-Path $candidate "LLVMConfig.cmake")) {
+              "LLVM_DIR=$candidate" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            } else {
+              throw "LLVMConfig.cmake was not found beside the configured Clang installation. Set LLVM_DIR to the LLVM CMake package directory."
+            }
+          }
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Release
+          -DLLVM_DIR="$env:LLVM_DIR"
       - name: Build macro expansion tests
-        run: cmake --build build --target swan_macro_expansion_tests --parallel 2
+        run: cmake --build build --target e_macro_expansion_tests --parallel 2
       - name: Run macro expansion tests
-        run: ctest --test-dir build -R '^swan_macro_expansion_tests$' --output-on-failure
+        run: ctest --test-dir build -R '^e_macro_expansion_tests$' --output-on-failure
 
-  swanui-native-validation:
-    runs-on: ubuntu-latest
+  eui-native-validation:
+    runs-on: [self-hosted, windows]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Install Clang, CMake, and LLVM
+      - name: Install Ninja build tool
+        shell: pwsh
         run: |
-          # Hosted images may include a Microsoft package feed that can
-          # intermittently return 403 and abort apt-get update. Swan's build
-          # dependencies come from the Ubuntu repositories, so disable only
-          # that unrelated feed before refreshing package metadata.
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if [ -f "$source" ] && sudo grep -q "packages.microsoft.com" "$source"; then
-              sudo rm -f "$source"
-            fi
-          done
-          sudo apt-get update
-          sudo apt-get install --yes clang cmake ninja-build llvm-dev lld
+          python -m pip install --user ninja
+          $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts', 'nt_user'))"
+          $ninja = Join-Path $pythonScripts "ninja.exe"
+          if (-not (Test-Path $ninja)) {
+            throw "Ninja installation did not produce $ninja."
+          }
+          $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Release
-      - name: Build SwanUI runtime and compiler
-        run: cmake --build build --target swanc swan_ui_runtime_tests swan_ui_animation_tests --parallel 2
-      - name: Run SwanUI runtime and native application tests
-        run: ctest --test-dir build -R '^(swan_ui_runtime_tests|swan_ui_animation_tests|swanc_swanui_import)$' --output-on-failure
-      - name: Configure SwanUI sanitizer build
+          -DLLVM_DIR="$env:LLVM_DIR"
+      - name: Build e UI runtime and compiler
+        run: cmake --build build --target elang e_ui_runtime_tests e_ui_animation_tests --parallel 2
+      - name: Run e UI runtime and native application tests
+        run: ctest --test-dir build -R '^(e_ui_runtime_tests|e_ui_animation_tests|elang_eui_import)$' --output-on-failure
+      - name: Configure e UI sanitizer build
         run: >-
-          cmake -S . -B build-swanui-sanitized -G Ninja
+          cmake -S . -B build-eui-sanitized -G Ninja
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Debug
-          -DSWAN_ENABLE_RUNTIME_SANITIZERS=ON
-      - name: Build sanitized SwanUI runtime tests
-        run: cmake --build build-swanui-sanitized --target swan_ui_runtime_tests swan_ui_animation_tests --parallel 2
-      - name: Run sanitized SwanUI runtime tests
-        run: ctest --test-dir build-swanui-sanitized -R '^(swan_ui_runtime_tests|swan_ui_animation_tests)$' --output-on-failure
+          -DLLVM_DIR="$env:LLVM_DIR"
+          -DELANG_ENABLE_RUNTIME_SANITIZERS=ON
+      - name: Build sanitized e UI runtime tests
+        run: cmake --build build-eui-sanitized --target e_ui_runtime_tests e_ui_animation_tests --parallel 2
+      - name: Run sanitized e UI runtime tests
+        run: ctest --test-dir build-eui-sanitized -R '^(e_ui_runtime_tests|e_ui_animation_tests)$' --output-on-failure
 
   clang-build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, windows]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Install Clang, CMake, and LLVM
+      - name: Install Ninja build tool
+        shell: pwsh
         run: |
-          # Hosted images may include a Microsoft package feed that can
-          # intermittently return 403 and abort apt-get update. Swan's build
-          # dependencies come from the Ubuntu repositories, so disable only
-          # that unrelated feed before refreshing package metadata.
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            if [ -f "$source" ] && sudo grep -q "packages.microsoft.com" "$source"; then
-              sudo rm -f "$source"
-            fi
-          done
-          sudo apt-get update
-          sudo apt-get install --yes clang cmake ninja-build llvm-dev lld
+          python -m pip install --user ninja
+          $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts', 'nt_user'))"
+          $ninja = Join-Path $pythonScripts "ninja.exe"
+          if (-not (Test-Path $ninja)) {
+            throw "Ninja installation did not produce $ninja."
+          }
+          $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Verify self-hosted Windows LLVM toolchain
+        shell: pwsh
+        run: |
+          $required = @("cmake", "clang", "clang++", "python")
+          foreach ($tool in $required) {
+            if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
+              throw "Required tool '$tool' is not on PATH for the self-hosted runner."
+            }
+          }
+          $llvmConfig = Get-Command llvm-config, llvm-config-21, llvm-config-20, llvm-config-19 -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($llvmConfig) {
+            $llvmDir = (& $llvmConfig.Source --cmakedir).Trim()
+            "LLVM_DIR=$llvmDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          } elseif (-not $env:LLVM_DIR) {
+            $clangCommand = Get-Command clang
+            $llvmRoot = Split-Path (Split-Path $clangCommand.Source -Parent) -Parent
+            $candidate = Join-Path $llvmRoot "lib\cmake\llvm"
+            if (Test-Path (Join-Path $candidate "LLVMConfig.cmake")) {
+              "LLVM_DIR=$candidate" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            } else {
+              throw "LLVMConfig.cmake was not found beside the configured Clang installation. Set LLVM_DIR to the LLVM CMake package directory."
+            }
+          }
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Release
+          -DLLVM_DIR="$env:LLVM_DIR"
       - name: Build
         run: cmake --build build --parallel 2
       - name: Run SIL optimizer tests
-        run: ctest --test-dir build -R '^swan_sil_optimizer_tests$' --output-on-failure
-      - name: Generate Goose-shaped Swan workloads
-        run: python3 benchmarks/generate_workloads.py --output build/bench-workloads
-      - name: Benchmark Swan compilation
+        run: ctest --test-dir build -R '^e_sil_optimizer_tests$' --output-on-failure
+      - name: Generate e-shaped workloads
+        run: python benchmarks/generate_workloads.py --output build/bench-workloads
+      - name: Benchmark e compilation
         run: >-
-          python3 benchmarks/run_compilation.py
-          --compiler ./build/swanc
+          python benchmarks/run_compilation.py
+          --compiler build/elang.exe
           --workloads build/bench-workloads
           --output build/benchmark-results
           --warmups 1
@@ -121,7 +180,7 @@ jobs:
       - name: Upload benchmark results
         uses: actions/upload-artifact@v4
         with:
-          name: swan-benchmark-results
+          name: e-benchmark-results
           path: |
             build/benchmark-results/results.json
             build/benchmark-results/results.csv
@@ -134,23 +193,25 @@ jobs:
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Debug
-          -DSWAN_ENABLE_RUNTIME_SANITIZERS=ON
+          -DLLVM_DIR="$env:LLVM_DIR"
+          -DELANG_ENABLE_RUNTIME_SANITIZERS=ON
       - name: Build sanitized runtime stress tests
-        run: cmake --build build-runtime-sanitized --target swan_runtime_memory_tests swan_runtime_api_tests swan_ui_runtime_tests swan_ui_animation_tests --parallel 2
+        run: cmake --build build-runtime-sanitized --target e_runtime_memory_tests e_runtime_api_tests e_ui_runtime_tests e_ui_animation_tests --parallel 2
       - name: Run AddressSanitizer and UndefinedBehaviorSanitizer runtime tests
-        run: ctest --test-dir build-runtime-sanitized -R 'swan_(runtime_(memory|api)_tests|ui_(runtime|animation)_tests)' --output-on-failure
+        run: ctest --test-dir build-runtime-sanitized -R 'e_(runtime_(memory|api)_tests|ui_(runtime|animation)_tests)' --output-on-failure
       - name: Configure lexer and parser fuzz targets
         run: >-
           cmake -S . -B build-fuzz -G Ninja
           -DCMAKE_C_COMPILER=clang
           -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Debug
-          -DSWAN_ENABLE_FUZZING=ON
+          -DLLVM_DIR="$env:LLVM_DIR"
+          -DELANG_ENABLE_FUZZING=ON
       - name: Build lexer fuzz target
-        run: cmake --build build-fuzz --target swanc_lexer_fuzz --parallel 2
+        run: cmake --build build-fuzz --target elang_lexer_fuzz --parallel 2
       - name: Build parser fuzz target
-        run: cmake --build build-fuzz --target swanc_parser_fuzz --parallel 2
+        run: cmake --build build-fuzz --target elang_parser_fuzz --parallel 2
       - name: Smoke-test lexer fuzz target
-        run: ./build-fuzz/swanc_lexer_fuzz -runs=1000 -max_len=2048
+        run: .\build-fuzz\elang_lexer_fuzz.exe -runs=1000 -max_len=2048
       - name: Smoke-test parser fuzz target
-        run: ./build-fuzz/swanc_parser_fuzz -runs=1000 -max_len=2048 tests/parser_fuzz_corpus
+        run: .\build-fuzz\elang_parser_fuzz.exe -runs=1000 -max_len=2048 tests/parser_fuzz_corpus

@@ -1,4 +1,4 @@
-#include "swan/runtime.h"
+#include "e/runtime.h"
 
 #include <cassert>
 #include <cstddef>
@@ -14,52 +14,52 @@ void destroyObject(void*) { ++destroyed; }
 
 int main() {
     SwanMemoryStats before{};
-    __swan_memory_stats(&before);
+    __e_memory_stats(&before);
     assert(before.live_objects == 0);
 
-    void* object = __swan_allocate(sizeof(std::size_t), destroyObject);
+    void* object = __e_allocate(sizeof(std::size_t), destroyObject);
     assert(object && *static_cast<std::size_t*>(object) == 0);
     SwanMemoryStats allocated{};
-    __swan_memory_stats(&allocated);
+    __e_memory_stats(&allocated);
     assert(allocated.live_objects == 1);
     assert(allocated.live_bytes >= sizeof(std::size_t));
 
-    __swan_retain(object);
-    __swan_release(object);
+    __e_retain(object);
+    __e_release(object);
     assert(destroyed == 0);
-    __swan_release(object);
+    __e_release(object);
     assert(destroyed == 1);
 
-    void* second = __swan_allocate(16, destroyObject);
+    void* second = __e_allocate(16, destroyObject);
     assert(second);
-    __swan_destroy(second);
+    __e_destroy(second);
     assert(destroyed == 2);
 
     int stackValue = 0;
-    __swan_retain(&stackValue);
-    __swan_release(&stackValue);
-    __swan_destroy(&stackValue);
-    __swan_release(nullptr);
-    __swan_retain(nullptr);
+    __e_retain(&stackValue);
+    __e_release(&stackValue);
+    __e_destroy(&stackValue);
+    __e_release(nullptr);
+    __e_retain(nullptr);
 
     // Concurrent retains/releases exercise the runtime's shared lookup path.
-    void* shared = __swan_allocate(8, destroyObject);
+    void* shared = __e_allocate(8, destroyObject);
     assert(shared);
     constexpr int threadCount = 8;
     constexpr int iterations = 10000;
     std::vector<std::thread> workers;
     for (int t = 0; t < threadCount; ++t) {
-        __swan_retain(shared);
+        __e_retain(shared);
         workers.emplace_back([shared] {
             for (int i = 0; i < iterations; ++i) {
-                __swan_retain(shared);
-                __swan_release(shared);
+                __e_retain(shared);
+                __e_release(shared);
             }
-            __swan_release(shared);
+            __e_release(shared);
         });
     }
     for (auto& worker : workers) worker.join();
-    __swan_release(shared);
+    __e_release(shared);
 
     // Concurrent independent allocation lifetimes exercise registry sharding,
     // not only contention on one shared object's reference counter.
@@ -68,27 +68,27 @@ int main() {
     for (int t = 0; t < threadCount; ++t) {
         workers.emplace_back([] {
             for (int i = 0; i < allocationsPerThread; ++i) {
-                void* item = __swan_allocate(
+                void* item = __e_allocate(
                     static_cast<std::uint64_t>((i % 64) + 1), nullptr
                 );
                 assert(item);
-                __swan_retain(item);
-                __swan_release(item);
-                __swan_release(item);
+                __e_retain(item);
+                __e_release(item);
+                __e_release(item);
             }
         });
     }
     for (auto& worker : workers) worker.join();
 
     // Allocation/release churn catches leaks and runaway live-byte accounting.
-    __swan_memory_stats_reset_peak();
+    __e_memory_stats_reset_peak();
     for (int i = 0; i < 20000; ++i) {
-        void* item = __swan_allocate(static_cast<std::uint64_t>((i % 128) + 1), nullptr);
+        void* item = __e_allocate(static_cast<std::uint64_t>((i % 128) + 1), nullptr);
         assert(item);
-        __swan_release(item);
+        __e_release(item);
     }
     SwanMemoryStats after{};
-    __swan_memory_stats(&after);
+    __e_memory_stats(&after);
     assert(after.live_objects == 0);
     assert(after.live_bytes == 0);
     assert(after.peak_objects >= 1);
@@ -98,9 +98,9 @@ int main() {
     assert(after.reference_overflows == 0);
 
     // Overflow-sized allocations must fail cleanly rather than wrap.
-    void* impossible = __swan_allocate(std::numeric_limits<std::uint64_t>::max(), nullptr);
+    void* impossible = __e_allocate(std::numeric_limits<std::uint64_t>::max(), nullptr);
     assert(impossible == nullptr);
-    __swan_memory_stats(&after);
+    __e_memory_stats(&after);
     assert(after.allocation_failures >= 1);
     assert(after.live_objects == 0);
     assert(after.live_bytes == 0);
