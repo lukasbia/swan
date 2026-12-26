@@ -8,12 +8,12 @@ on:
 
 jobs:
   macro-expansion-tests:
-    runs-on: self-hosted
+    runs-on: [self-hosted, windows]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
       - name: Validate GitHub Actions workflow syntax
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@latest .github/workflows/*.yml
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@latest .github/workflows/ci.yml .github/workflows/sil-optimizer.yml
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
@@ -26,7 +26,7 @@ jobs:
         run: ctest --test-dir build -R '^swan_macro_expansion_tests$' --output-on-failure
 
   swanui-native-validation:
-    runs-on: self-hosted
+    runs-on: [self-hosted, windows]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -53,7 +53,7 @@ jobs:
         run: ctest --test-dir build-swanui-sanitized -R '^(swan_ui_runtime_tests|swan_ui_animation_tests)$' --output-on-failure
 
   clang-build-and-test:
-    runs-on: self-hosted
+    runs-on: [self-hosted, windows]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
