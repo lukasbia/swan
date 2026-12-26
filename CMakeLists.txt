@@ -216,19 +216,17 @@ add_test(NAME elang_valid_source
     COMMAND elang ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
 )
 add_test(NAME elang_eui_import
-    COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:elang>
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/eui_smoke.e
-        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/eui_smoke_test.exe
-        -DSTDLIB=${CMAKE_CURRENT_SOURCE_DIR}/stdlib
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/eui_smoke_test.cmake
+    COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/eui_smoke_test.ps1
+        -Program $<TARGET_FILE:elang>
+        -Source ${CMAKE_CURRENT_SOURCE_DIR}/examples/eui_smoke.e
+        -Output ${CMAKE_CURRENT_BINARY_DIR}/eui_smoke_test.exe
+        -Stdlib ${CMAKE_CURRENT_SOURCE_DIR}/stdlib
 )
 add_test(NAME elang_std_sort
-    COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:elang>
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/examples/std_sort.e
-        -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/std_sort_test.exe
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/std_sort_test.cmake
+    COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/std_sort_test.ps1
+        -Program $<TARGET_FILE:elang>
+        -Source ${CMAKE_CURRENT_SOURCE_DIR}/examples/std_sort.e
+        -Output ${CMAKE_CURRENT_BINARY_DIR}/std_sort_test.exe
 )
 add_test(NAME elang_multiple_sources
     COMMAND elang
@@ -236,25 +234,22 @@ add_test(NAME elang_multiple_sources
         ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
 )
 add_test(NAME elang_invalid_source
-    COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:elang>
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/invalid.e
-        -DEXPECTED_EXIT=1
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
+    COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.ps1
+        -Program $<TARGET_FILE:elang>
+        -Source ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/invalid.e
+        -ExpectedExit 1
 )
 add_test(NAME elang_missing_file
-    COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:elang>
-        -DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/does-not-exist.e
-        -DEXPECTED_EXIT=2
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
+    COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.ps1
+        -Program $<TARGET_FILE:elang>
+        -Source ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/does-not-exist.e
+        -ExpectedExit 2
 )
 add_test(NAME elang_rejects_c_emission
-    COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:elang>
-        -DSOURCE=--emit-c
-        -DEXPECTED_EXIT=2
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
+    COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.ps1
+        -Program $<TARGET_FILE:elang>
+        -Source --emit-c
+        -ExpectedExit 2
 )
 add_test(NAME elang_version COMMAND elang --version)
 set_tests_properties(elang_version PROPERTIES PASS_REGULAR_EXPRESSION "elang ${ELANG_VERSION}")
