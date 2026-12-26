@@ -12,10 +12,20 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Install Ninja build tool
+        shell: pwsh
+        run: |
+          python -m pip install --user ninja
+          $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+          $ninja = Join-Path $pythonScripts "ninja.exe"
+          if (-not (Test-Path $ninja)) {
+            throw "Ninja installation did not produce $ninja."
+          }
+          $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Verify self-hosted Windows toolchain
         shell: pwsh
         run: |
-          $required = @("cmake", "ninja", "clang", "clang++", "python")
+          $required = @("cmake", "clang", "clang++", "python")
           foreach ($tool in $required) {
             if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
               throw "Required tool '$tool' is not on PATH for the self-hosted runner."
@@ -45,6 +55,16 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Install Ninja build tool
+        shell: pwsh
+        run: |
+          python -m pip install --user ninja
+          $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+          $ninja = Join-Path $pythonScripts "ninja.exe"
+          if (-not (Test-Path $ninja)) {
+            throw "Ninja installation did not produce $ninja."
+          }
+          $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
@@ -74,6 +94,16 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Install Ninja build tool
+        shell: pwsh
+        run: |
+          python -m pip install --user ninja
+          $pythonScripts = python -c "import sysconfig; print(sysconfig.get_path('scripts'))"
+          $ninja = Join-Path $pythonScripts "ninja.exe"
+          if (-not (Test-Path $ninja)) {
+            throw "Ninja installation did not produce $ninja."
+          }
+          $pythonScripts | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Configure
         run: >-
           cmake -S . -B build -G Ninja
