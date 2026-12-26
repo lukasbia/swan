@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
-project(Swan VERSION 1.0.0 LANGUAGES C CXX)
+project(e VERSION 1.0.0 LANGUAGES C CXX)
 
-set(SWAN_VERSION "${PROJECT_VERSION}" CACHE STRING "Swan compiler version")
+set(SWAN_VERSION "${PROJECT_VERSION}" CACHE STRING "e compiler version")
 
 find_program(LLVM_CONFIG_EXECUTABLE NAMES llvm-config llvm-config-21 llvm-config-20 llvm-config-19 llvm-config-18 llvm-config-17 llvm-config-16 llvm-config-15 llvm-config-14)
 if(LLVM_CONFIG_EXECUTABLE)
