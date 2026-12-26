@@ -62,32 +62,32 @@ target_link_libraries(e_ui_runtime PUBLIC e_runtime)
 add_executable(e_ui_runtime_tests tests/runtime_ui_tests.cpp)
 target_link_libraries(e_ui_runtime_tests PRIVATE e_ui_runtime)
 target_compile_options(e_ui_runtime_tests PRIVATE -UNDEBUG)
-add_test(NAME e_ui_runtime_tests COMMAND e_ui_runtime_tests)
+add_test(NAME e_ui_runtime_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_ui_runtime_tests>)
 
 add_executable(e_ui_animation_tests tests/runtime_ui_animation_tests.cpp)
 target_link_libraries(e_ui_animation_tests PRIVATE e_ui_runtime)
 target_compile_options(e_ui_animation_tests PRIVATE -UNDEBUG)
-add_test(NAME e_ui_animation_tests COMMAND e_ui_animation_tests)
+add_test(NAME e_ui_animation_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_ui_animation_tests>)
 
 add_executable(e_runtime_memory_tests tests/runtime_memory_tests.cpp)
 target_link_libraries(e_runtime_memory_tests PRIVATE e_runtime)
 target_compile_options(e_runtime_memory_tests PRIVATE -UNDEBUG)
-add_test(NAME e_runtime_memory_tests COMMAND e_runtime_memory_tests)
+add_test(NAME e_runtime_memory_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_runtime_memory_tests>)
 
 add_executable(e_runtime_api_tests tests/runtime_api_tests.cpp)
 target_link_libraries(e_runtime_api_tests PRIVATE e_runtime)
 target_compile_options(e_runtime_api_tests PRIVATE -UNDEBUG)
-add_test(NAME e_runtime_api_tests COMMAND e_runtime_api_tests)
+add_test(NAME e_runtime_api_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_runtime_api_tests>)
 
 add_executable(e_runtime_event_log_tests tests/runtime_event_log_tests.cpp)
 target_link_libraries(e_runtime_event_log_tests PRIVATE e_runtime)
 target_compile_options(e_runtime_event_log_tests PRIVATE -UNDEBUG)
-add_test(NAME e_runtime_event_log_tests COMMAND e_runtime_event_log_tests)
+add_test(NAME e_runtime_event_log_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_runtime_event_log_tests>)
 
 add_executable(e_runtime_context_tests tests/runtime_context_tests.cpp)
 target_link_libraries(e_runtime_context_tests PRIVATE e_runtime)
 target_compile_options(e_runtime_context_tests PRIVATE -UNDEBUG)
-add_test(NAME e_runtime_context_tests COMMAND e_runtime_context_tests)
+add_test(NAME e_runtime_context_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_runtime_context_tests>)
 set_tests_properties(e_runtime_context_tests PROPERTIES TIMEOUT 30)
 
 add_library(elang_lexer
@@ -149,7 +149,7 @@ target_compile_options(elang_optimizer PRIVATE -Wall -Wextra -Wpedantic)
 add_executable(elang_ir_optimizer_tests tests/ir_optimizer_tests.cpp)
 target_link_libraries(elang_ir_optimizer_tests PRIVATE elang_optimizer)
 target_compile_options(elang_ir_optimizer_tests PRIVATE -UNDEBUG)
-add_test(NAME elang_ir_optimizer_tests COMMAND elang_ir_optimizer_tests)
+add_test(NAME elang_ir_optimizer_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang_ir_optimizer_tests>)
 
 add_library(elang_compiler elang/src/Compiler.cpp)
 target_include_directories(elang_compiler PUBLIC
@@ -186,17 +186,17 @@ target_compile_options(elang_compiler_tests PRIVATE -UNDEBUG)
 target_compile_definitions(elang_compiler_tests PRIVATE
     ELANG_TEST_STDLIB_DIR="${CMAKE_CURRENT_SOURCE_DIR}/stdlib"
 )
-add_test(NAME elang_compiler_tests COMMAND elang_compiler_tests)
+add_test(NAME elang_compiler_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang_compiler_tests>)
 
 add_executable(elang_lexer_tests tests/lexer_tests.cpp)
 target_link_libraries(elang_lexer_tests PRIVATE elang_lexer)
 target_compile_options(elang_lexer_tests PRIVATE -UNDEBUG)
-add_test(NAME elang_lexer_tests COMMAND elang_lexer_tests)
+add_test(NAME elang_lexer_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang_lexer_tests>)
 
 add_executable(elang_semantic_tests tests/semantic_tests.cpp)
 target_link_libraries(elang_semantic_tests PRIVATE elang_semantic)
 target_compile_options(elang_semantic_tests PRIVATE -UNDEBUG)
-add_test(NAME elang_semantic_tests COMMAND elang_semantic_tests)
+add_test(NAME elang_semantic_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang_semantic_tests>)
 
 add_executable(elang_ir_tests tests/ir_tests.cpp)
 
@@ -204,16 +204,18 @@ target_link_libraries(elang_ir_tests PRIVATE elang_ir)
 
 target_compile_options(elang_ir_tests PRIVATE -UNDEBUG)
 
-add_test(NAME elang_ir_tests COMMAND elang_ir_tests)
+add_test(NAME elang_ir_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang_ir_tests>)
 
 add_executable(elang_parser_smoke tests/parser_smoke.cpp)
 target_link_libraries(elang_parser_smoke PRIVATE elang_parser)
 target_compile_options(elang_parser_smoke PRIVATE -UNDEBUG)
-add_test(NAME elang_parser_smoke COMMAND elang_parser_smoke)
+add_test(NAME elang_parser_smoke COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:elang_parser_smoke>)
 
 # Exercise the actual command-line programs, not only their underlying libraries.
 add_test(NAME elang_valid_source
-    COMMAND elang ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
+    COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1
+        -Program $<TARGET_FILE:elang>
+        -ArgumentList ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
 )
 add_test(NAME elang_eui_import
     COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/eui_smoke_test.ps1
@@ -229,9 +231,9 @@ add_test(NAME elang_std_sort
         -Output ${CMAKE_CURRENT_BINARY_DIR}/std_sort_test.exe
 )
 add_test(NAME elang_multiple_sources
-    COMMAND elang
-        ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
-        ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
+    COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1
+        -Program $<TARGET_FILE:elang>
+        -ArgumentList ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e ${CMAKE_CURRENT_SOURCE_DIR}/examples/hello.e
 )
 add_test(NAME elang_invalid_source
     COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.ps1
@@ -260,11 +262,10 @@ set_tests_properties(e_lex_version PROPERTIES PASS_REGULAR_EXPRESSION "elang-lex
 add_test(NAME e_lex_help COMMAND elang-lex --help)
 set_tests_properties(e_lex_help PROPERTIES PASS_REGULAR_EXPRESSION "Usage: elang-lex")
 add_test(NAME e_lex_unknown_option
-    COMMAND ${CMAKE_COMMAND}
-        -DPROGRAM=$<TARGET_FILE:elang-lex>
-        -DSOURCE=--unknown
-        -DEXPECTED_EXIT=2
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.cmake
+    COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_test.ps1
+        -Program $<TARGET_FILE:elang-lex>
+        -Source --unknown
+        -ExpectedExit 2
 )
 
 
@@ -364,43 +365,43 @@ target_link_libraries(elang_compiler PUBLIC e_compiler_pipeline)
 add_executable(e_llvm_ir_tests tests/llvm_ir_tests.cpp)
 target_link_libraries(e_llvm_ir_tests PRIVATE e_compiler_pipeline)
 target_compile_options(e_llvm_ir_tests PRIVATE -UNDEBUG)
-add_test(NAME e_llvm_ir_tests COMMAND e_llvm_ir_tests)
+add_test(NAME e_llvm_ir_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_llvm_ir_tests>)
 
 
 add_executable(e_macro_expansion_tests tests/macro_expansion_tests.cpp)
 target_link_libraries(e_macro_expansion_tests PRIVATE e_macro_expansion elang_parser)
 target_compile_options(e_macro_expansion_tests PRIVATE -UNDEBUG)
-add_test(NAME e_macro_expansion_tests COMMAND e_macro_expansion_tests)
+add_test(NAME e_macro_expansion_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_macro_expansion_tests>)
 
 add_executable(e_source_manager_tests tests/source_manager_tests.cpp)
 target_link_libraries(e_source_manager_tests PRIVATE e_compiler_pipeline)
 target_compile_options(e_source_manager_tests PRIVATE -UNDEBUG)
-add_test(NAME e_source_manager_tests COMMAND e_source_manager_tests)
+add_test(NAME e_source_manager_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_source_manager_tests>)
 
 add_executable(e_module_resolver_tests tests/module_resolver_tests.cpp)
 target_link_libraries(e_module_resolver_tests PRIVATE e_compiler_pipeline)
 target_compile_options(e_module_resolver_tests PRIVATE -UNDEBUG)
-add_test(NAME e_module_resolver_tests COMMAND e_module_resolver_tests)
+add_test(NAME e_module_resolver_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_module_resolver_tests>)
 
 add_executable(e_monomorphization_tests tests/monomorphization_tests.cpp)
 target_link_libraries(e_monomorphization_tests PRIVATE e_compiler_pipeline)
 target_compile_options(e_monomorphization_tests PRIVATE -UNDEBUG)
-add_test(NAME e_monomorphization_tests COMMAND e_monomorphization_tests)
+add_test(NAME e_monomorphization_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_monomorphization_tests>)
 
 add_executable(e_sil_optimizer_tests tests/sil_optimizer_tests.cpp)
 target_link_libraries(e_sil_optimizer_tests PRIVATE e_sil_optimizer)
 target_compile_options(e_sil_optimizer_tests PRIVATE -UNDEBUG)
-add_test(NAME e_sil_optimizer_tests COMMAND e_sil_optimizer_tests)
+add_test(NAME e_sil_optimizer_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_sil_optimizer_tests>)
 
 add_executable(e_mir_tests tests/mir_tests.cpp)
 target_link_libraries(e_mir_tests PRIVATE e_compiler_pipeline)
 target_compile_options(e_mir_tests PRIVATE -UNDEBUG)
-add_test(NAME e_mir_tests COMMAND e_mir_tests)
+add_test(NAME e_mir_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_mir_tests>)
 
 add_executable(e_compiler_pipeline_tests tests/pipeline_skeleton_tests.cpp)
 target_link_libraries(e_compiler_pipeline_tests PRIVATE e_compiler_pipeline elang_semantic)
 target_compile_options(e_compiler_pipeline_tests PRIVATE -UNDEBUG)
-add_test(NAME e_compiler_pipeline_tests COMMAND e_compiler_pipeline_tests)
+add_test(NAME e_compiler_pipeline_tests COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/run-executable.ps1 -Program $<TARGET_FILE:e_compiler_pipeline_tests>)
 
 install(TARGETS e_sil_optimizer e_compiler_pipeline
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}

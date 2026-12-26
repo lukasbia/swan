@@ -28,8 +28,7 @@ jobs:
       - name: Configure and build runtime sanitizer tests
         shell: pwsh
         run: |
-          cmake -S . -B build-runtime-sanitized -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Debug -DELANG_ENABLE_RUNTIME_SANITIZERS=ON
-          if ($LASTEXITCODE -ne 0) { throw 'Sanitizer configuration failed.' }
+          ./toolchain/build.ps1 -BuildDir build-runtime-sanitized -Configuration Debug -Sanitizers
           cmake --build build-runtime-sanitized --target e_runtime_memory_tests e_runtime_api_tests e_ui_runtime_tests e_ui_animation_tests --parallel 2
           if ($LASTEXITCODE -ne 0) { throw 'Sanitizer test build failed.' }
       - name: Run runtime sanitizer tests
